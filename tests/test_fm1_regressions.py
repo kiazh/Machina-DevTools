@@ -145,7 +145,6 @@ async def test_session_not_found_early_return_cleans_up_and_terminates(monkeypat
     frames, write = _frames()
     gw = Gateway(write, owns_db=False)
     turn_id = "w1-missing-turn"
-    gw._cancel_requested.add(turn_id)
 
     await gw._run_turn(uuid.uuid4(), turn_id, "hello")
 

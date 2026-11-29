@@ -33,6 +33,10 @@ async def test_agent_build_failure_leaves_no_pending_message_or_orphan(monkeypat
     async def archive(session_id):
         archived.append(session_id)
 
+    async def delete(session_id, claim_token=None):
+        archived.append(session_id)
+        return True
+
     def exploding_factory(_definition):
         raise RuntimeError("provider unavailable")
 
@@ -41,6 +45,7 @@ async def test_agent_build_failure_leaves_no_pending_message_or_orphan(monkeypat
     )
     monkeypatch.setattr(module.session_manager, "create", AsyncMock(return_value=child))
     monkeypatch.setattr(module.session_manager, "archive", archive)
+    monkeypatch.setattr(module.session_manager, "delete", delete)
     monkeypatch.setattr(
         "machina.core.session_mode.resolve_effective_mode", AsyncMock(return_value="ask")
     )

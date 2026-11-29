@@ -48,7 +48,7 @@ def _delegate_env(monkeypatch):
     from machina.core import turns
 
     child = Session(id=uuid.uuid4(), agent_id="coder")
-    parent = SimpleNamespace(id=uuid.uuid4(), agent_id="coder")
+    parent = SimpleNamespace(id=uuid.uuid4(), agent_id="coder", goal=None)
     monkeypatch.setattr(
         module.agent_registry, "get", AsyncMock(return_value=AgentDef(name="coder"))
     )

@@ -54,6 +54,10 @@ def _stub_registry_and_session(monkeypatch):
     async def fake_archive(session_id: uuid.UUID) -> None:
         archived.append(session_id)
 
+    async def fake_delete(session_id: uuid.UUID, claim_token: str | None = None) -> bool:
+        archived.append(session_id)
+        return True
+
     monkeypatch.setattr(
         module.agent_registry, "get", AsyncMock(return_value=AgentDef(name="coder"))
     )
@@ -63,6 +67,7 @@ def _stub_registry_and_session(monkeypatch):
         AsyncMock(return_value=SimpleNamespace(id=child_id)),
     )
     monkeypatch.setattr(module.session_manager, "archive", AsyncMock(side_effect=fake_archive))
+    monkeypatch.setattr(module.session_manager, "delete", AsyncMock(side_effect=fake_delete))
     return module, child_id, archived
 
 

@@ -12,6 +12,7 @@ from machina.core.models import AgentResponse
 
 async def test_learning_reviews_have_a_process_wide_pending_limit(monkeypatch):
     from machina.core import agent as module
+    from machina.core.post_turn import PostTurn
 
     monkeypatch.setattr(module.config, "get", lambda key: key == "learning_review_enabled")
     gate = asyncio.Event()
@@ -25,7 +26,15 @@ async def test_learning_reviews_have_a_process_wide_pending_limit(monkeypatch):
         instance = ReActAgent.__new__(ReActAgent)
         instance.delegated = False
         instance._learning_tasks = set()
-        instance._review_learning = AsyncMock(side_effect=wait_review)
+        instance.post_turn = PostTurn(
+            agent_id="harness",
+            consolidator=None,
+            provider=object(),
+            delegated=False,
+            consolidation_tasks=set(),
+            learning_tasks=instance._learning_tasks,
+        )
+        instance.post_turn.review_learning = AsyncMock(side_effect=wait_review)
         instance._schedule_learning_review(uuid.uuid4(), "task", response)
         agents.append(instance)
     await asyncio.sleep(0)

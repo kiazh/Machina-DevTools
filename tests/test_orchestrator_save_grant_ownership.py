@@ -58,12 +58,16 @@ def _stub_delegate_env(monkeypatch):
     from machina.permissions import store as permission_store
 
     child = Session(id=uuid.uuid4(), agent_id="coder")
-    parent = SimpleNamespace(id=uuid.uuid4(), agent_id="coder")
+    parent = SimpleNamespace(id=uuid.uuid4(), agent_id="coder", goal=None)
     archived: list[uuid.UUID] = []
     saved_grants: list[dict] = []
 
     async def fake_archive(session_id: uuid.UUID) -> None:
         archived.append(session_id)
+
+    async def fake_delete(session_id: uuid.UUID, claim_token: str | None = None) -> bool:
+        archived.append(session_id)
+        return True
 
     async def fake_save_grant(grant: dict) -> None:
         saved_grants.append(grant)
@@ -76,6 +80,7 @@ def _stub_delegate_env(monkeypatch):
     )
     monkeypatch.setattr(module.session_manager, "create", AsyncMock(return_value=child))
     monkeypatch.setattr(module.session_manager, "archive", AsyncMock(side_effect=fake_archive))
+    monkeypatch.setattr(module.session_manager, "delete", AsyncMock(side_effect=fake_delete))
     monkeypatch.setattr(module.session_manager, "get_fresh", AsyncMock(return_value=parent))
     monkeypatch.setattr(
         "machina.core.session_mode.resolve_effective_mode", AsyncMock(return_value="full")

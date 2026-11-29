@@ -593,6 +593,9 @@ class _BrokenInsertDB:
     async def fetchrow(self, *_args, **_kwargs):
         return None
 
+    async def fetchval(self, *_args, **_kwargs):
+        return None
+
     async def fetch(self, *_args, **_kwargs):
         return []
 

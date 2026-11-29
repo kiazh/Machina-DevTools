@@ -95,10 +95,10 @@ def test_reranker_passthrough_labeled():
 def test_background_bounded_single_flight():
     import inspect
 
-    from machina.core.agent import BaseReActAgent
+    from machina.core import background_tasks
 
-    src = inspect.getsource(BaseReActAgent._schedule_memory_consolidation)
-    assert "already running" in src or "done()" in src
+    src = inspect.getsource(background_tasks)
+    assert "not task.done()" in src
 
 
 def test_skills_discovery_paths():
@@ -233,11 +233,14 @@ def test_restricted_definition_denies_at_execution():
     )
     registry._definitions_cache = None
 
+    from machina.core.tool_results import ToolResultRecorder
+
     class _A(BaseReActAgent):
         def __init__(self):
             self.agent_id = "researcher"
             # Researcher definition: no write_file.
             self.allowed_tools = ["read_file"]
+            self.tool_results = ToolResultRecorder(self)
 
     async def _go():
         from machina.core import context as context_module
@@ -338,7 +341,7 @@ def test_cancellation_records_preserved():
 
 def test_error_then_complete_single_cleanup():
     # UI contract: error keeps in-flight until terminal complete.
-    with open("ui/src/app.ts", encoding="utf-8") as f:
+    with open("ui/src/app/events.ts", encoding="utf-8") as f:
         src = f.read()
     assert "permission.required" in src
     assert "AH-032" in src
@@ -890,12 +893,15 @@ def test_tool_effect_declarations_and_mutating_fallback():
         registry._definitions_cache = None
 
 
-def test_consolidation_single_flight_across_instances():
+def test_consolidation_single_flight_across_instances(monkeypatch):
     """LP-14: concurrent agent instances must not re-extract the same range."""
     import asyncio
 
-    from machina.core import agent as agentmod
+    from machina.core import background_tasks
+    from machina.core.config import config
+    from machina.core.post_turn import PostTurn
 
+    monkeypatch.setattr(config, "memory_consolidation_enabled", True)
     calls = []
 
     class _Cons:
@@ -906,31 +912,34 @@ def test_consolidation_single_flight_across_instances():
 
     class _A:
         def __init__(self):
-            from machina.core import agent as _am
-
-            self._tasks = set()
+            self.agent_id = "harness"
             self.memory_consolidator = _Cons()
-            self._agentmod = _am
+            self.post_turn = PostTurn(
+                agent_id="harness",
+                consolidator=self.memory_consolidator,
+                provider=object(),
+                delegated=False,
+                consolidation_tasks=set(),
+                learning_tasks=set(),
+            )
+
+            async def _consolidate(session_id, _self=self):
+                await _self.memory_consolidator.consolidate_session(session_id, "harness")
+
+            self.post_turn.consolidate = _consolidate
 
         def _schedule_memory_consolidation(self, session_id):
-            return agentmod.BaseReActAgent._schedule_memory_consolidation(self, session_id)
+            return self.post_turn.schedule_consolidation(session_id)
 
     import uuid as _uuid
 
     sid = _uuid.uuid4()
     a, b = _A(), _A()
-    # Bind the real scheduler pieces onto the doubles.
-    for inst in (a, b):
-        inst._consolidation_tasks = set()
-        inst._consolidate_memories = lambda _sid, _self=inst: _noop_consolidate(_self, _sid)
-
-    async def _noop_consolidate(inst, _sid):
-        await inst.memory_consolidator.consolidate_session(_sid, "h")
 
     async def _go():
         a._schedule_memory_consolidation(sid)
         b._schedule_memory_consolidation(sid)
-        tasks = list(agentmod._consolidation_inflight.values())
+        tasks = list(background_tasks.consolidation_inflight.values())
         await asyncio.gather(*tasks, return_exceptions=True)
 
     asyncio.run(_go())

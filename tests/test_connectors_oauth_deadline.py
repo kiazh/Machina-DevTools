@@ -50,6 +50,12 @@ async def test_refresh_time_is_deducted_from_remote_call_deadline(monkeypatch):
         await asyncio.sleep(0.08)
 
     monkeypatch.setattr(execution, "_oauth_preflight", preflight)
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        "machina.permissions.policy.decide",
+        lambda *_a, **_k: SimpleNamespace(verdict="allowed"),
+    )
     request = build_request(
         **execution.call_spec(service, {"name": "remote__echo", "arguments": {}}),
         tool="mcp_call",

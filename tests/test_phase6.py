@@ -221,8 +221,10 @@ async def test_agent_lifecycle_and_tool_hooks(monkeypatch):
         async def complete(self, **_kwargs):
             return calls.pop(0)
 
-    monkeypatch.setattr(agent_module.session_manager, "get", AsyncMock(return_value=session))
-    monkeypatch.setattr(agent_module.session_manager, "update_activity", AsyncMock())
+    from machina.core.session import session_manager
+
+    monkeypatch.setattr(session_manager, "get", AsyncMock(return_value=session))
+    monkeypatch.setattr(session_manager, "update_activity", AsyncMock())
     monkeypatch.setattr(agent_module.context_manager, "add_chunk", AsyncMock())
     monkeypatch.setattr(agent_module.context_manager, "add_chunks_batch", AsyncMock())
     monkeypatch.setattr(

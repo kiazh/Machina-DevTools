@@ -274,7 +274,7 @@ def test_growth_import_policy_bad_json_is_typed_error(
 def test_models_refresh_empty_success_clears_obsolete_cache(
     isolated_cli, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A successful empty catalog retires models no longer served."""
+    """An empty discovery is ambiguous: keep the cached catalog and warn."""
     from machina.security import providers as store
 
     cli = isolated_cli
@@ -283,12 +283,11 @@ def test_models_refresh_empty_success_clears_obsolete_cache(
     monkeypatch.setattr(store, "fetch_models", lambda *a, **k: [])
     result = runner.invoke(cli.app, ["providers", "models", "cachekeep", "--refresh"])
     assert result.exit_code == 0, result.output
-    assert "cached-model" not in result.output
-    assert "No models for cachekeep" in result.output
+    assert "cached-model" in result.output
+    assert "Live refresh failed" in result.output
     entry = store.get_provider_entry("cachekeep")
     assert entry is not None
-    assert entry["models"] == []
-    assert entry["models_fetched_at"]
+    assert [row["id"] for row in entry.get("models") or []] == ["cached-model"]
 
 
 def test_models_refresh_nonempty_success_replaces_cache(

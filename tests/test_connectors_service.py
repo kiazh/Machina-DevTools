@@ -1,5 +1,7 @@
 """Management and catalog contracts with injected connections, no SDK."""
 
+import sys
+
 import pytest
 
 from machina.connectors.manager import ConnectorManager
@@ -47,10 +49,10 @@ def setup_service(manager_only=False):
     registry = ConnectorRegistry()
     registry.add(
         ConnectorConfig(
-            id="alpha", command="fixture", trust="trusted_read", tool_allowlist=["echo"]
+            id="alpha", command=sys.executable, trust="trusted_read", tool_allowlist=["echo"]
         )
     )
-    registry.add(ConnectorConfig(id="beta", command="fixture"))
+    registry.add(ConnectorConfig(id="beta", command=sys.executable))
     clients = []
 
     def factory(config):

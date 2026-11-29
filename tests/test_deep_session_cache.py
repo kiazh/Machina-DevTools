@@ -93,7 +93,7 @@ class SessionRows:
         yield self
 
     @asynccontextmanager
-    async def transaction(self):
+    async def transaction(self, **_kwargs):
         yield
 
 
