@@ -97,6 +97,7 @@ async def sse_env(db_pool, monkeypatch):
     monkeypatch.setattr("machina.core.context.db", db_pool)
     monkeypatch.setattr("machina.core.scheduler.db", db_pool)
     monkeypatch.setattr("machina.core.usage.db", db_pool)
+    monkeypatch.setattr("machina.resident.store.db", db_pool)
     monkeypatch.setenv("MACHINA_API_KEY", "r4-sse-token")
     import machina.services as services
 
@@ -269,7 +270,7 @@ async def test_stream_span_never_detaches_across_contexts(sse_env, caplog):
     await anext(stream)
     await anext(stream)
     pending = asyncio.create_task(anext(stream))
-    await provider.blocked.wait()
+    await asyncio.wait_for(provider.blocked.wait(), 10)
     pending.cancel()
     with pytest.raises(asyncio.CancelledError):
         await pending
