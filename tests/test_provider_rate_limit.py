@@ -182,7 +182,7 @@ async def test_per_minute_throttle_still_uses_fallback_chain():
 
 
 async def test_rate_limit_error_exposes_status_code_for_duck_typed_detection():
-    """machina.core.agent._is_rate_limit_error() duck-types on response.status_code."""
+    """machina.core.agent_support.is_rate_limit_error() duck-types on response.status_code."""
     err = RateLimitError("exhausted", status_code=429)
     assert getattr(getattr(err, "response", None), "status_code", None) == 429
 

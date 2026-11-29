@@ -57,7 +57,7 @@ async def test_terminal_limit_is_rateable_but_cancellation_is_not(monkeypatch, s
     from machina.core.models import AgentResponse, StreamEvent
 
     session = SimpleNamespace(id=uuid.uuid4(), agent_id="harness")
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
     complete = AsyncMock()
     monkeypatch.setattr("machina.memory.growth.growth_store.complete", complete)
 

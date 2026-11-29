@@ -109,7 +109,7 @@ async def test_stored_soul_factory_resume_growth_and_style(db_pool, monkeypatch)
     monkeypatch.setattr(agent_def, "db", db_pool)
     monkeypatch.setattr("machina.core.provider.get_provider", lambda **kwargs: SimpleNamespace())
     monkeypatch.setattr(agent_factory, "_shared_rag_pipeline", AsyncMock(return_value=None))
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
     for method in ("get_recent_context", "get_latest_images", "search_archive_text"):
         monkeypatch.setattr(
             "machina.core.agent.context_manager." + method, AsyncMock(return_value=[])

@@ -119,9 +119,14 @@ async def test_stagnation_stop_is_session_state_not_context_chunk():
     session = _mock_session()
     flushed: list = []
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
+        patch("machina.core.tool_batch.registry", reg),
+        patch("machina.core.tool_surface.registry", reg),
     ):
         _run_mocks(mock_sm, mock_cm, session, flushed=flushed)
         response = await ReActAgent(provider=provider).run(session.id, "go", verbose=False)
@@ -161,9 +166,14 @@ async def test_stream_stagnation_stop_is_session_state_not_context_chunk():
     session = _mock_session()
     flushed: list = []
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
+        patch("machina.core.tool_batch.registry", reg),
+        patch("machina.core.tool_surface.registry", reg),
     ):
         _run_mocks(mock_sm, mock_cm, session, flushed=flushed)
         events = [
@@ -252,7 +262,15 @@ async def test_completed_tool_entry_stays_completed():
     async def probe_tool() -> str:
         return "ok"
 
-    with patch("machina.core.agent.registry", reg):
+    with (
+
+        patch("machina.core.agent.registry", reg),
+
+        patch("machina.core.tool_batch.registry", reg),
+
+        patch("machina.core.tool_surface.registry", reg),
+
+    ):
         agent = BaseReActAgent(provider=AsyncMock(), agent_id="fm8-agent")
         made: list = []
         pending: list = []
@@ -338,9 +356,14 @@ async def test_run_and_run_stream_call_the_same_wiring_helpers(monkeypatch):
 
     run_spy = _WiringSpy()
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
+        patch("machina.core.tool_batch.registry", reg),
+        patch("machina.core.tool_surface.registry", reg),
     ):
         _run_mocks(mock_sm, mock_cm, session)
         _patch_wiring(monkeypatch, run_spy)
@@ -353,9 +376,14 @@ async def test_run_and_run_stream_call_the_same_wiring_helpers(monkeypatch):
     provider2 = AsyncMock()
     provider2.stream_complete = _stream_once(tool_round, final)
     with (
-        patch("machina.core.agent.session_manager") as mock_sm2,
+        patch("machina.core.context_prep.session_manager") as mock_sm2,
+        patch("machina.core.agent_support.session_manager", mock_sm2),
+        patch("machina.core.post_turn.session_manager", mock_sm2),
+        patch("machina.core.turn_phases.session_manager", mock_sm2),
         patch("machina.core.agent.context_manager") as mock_cm2,
         patch("machina.core.agent.registry", reg),
+        patch("machina.core.tool_batch.registry", reg),
+        patch("machina.core.tool_surface.registry", reg),
     ):
         _run_mocks(mock_sm2, mock_cm2, session)
         _patch_wiring(monkeypatch, stream_spy)

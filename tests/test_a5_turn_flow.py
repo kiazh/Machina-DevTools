@@ -220,9 +220,14 @@ async def _scripted_stagnation(*, stream: bool):
     session = _mock_session()
     seen = {"provider_calls": 0}
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
+        patch("machina.core.tool_batch.registry", reg),
+        patch("machina.core.tool_surface.registry", reg),
     ):
         _run_mocks(mock_sm, mock_cm, session)
         provider = AsyncMock()

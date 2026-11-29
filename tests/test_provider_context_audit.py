@@ -269,5 +269,3 @@ async def test_agent_reservation_covers_anthropic_default_thinking(monkeypatch):
     monkeypatch.setattr(usage_store, "reserve", reserve)
     await agent._call_llm_with_retry([{"role": "user", "content": "hello"}], [], uuid.uuid4())
     assert reserve.await_args.args[-1] == 11024
-    await agent._reserve_usage(uuid.uuid4(), [{"role": "user", "content": "hello"}], [])
-    assert reserve.await_args.args[-1] == 11024

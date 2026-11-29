@@ -48,11 +48,11 @@ async def test_consolidation_notifies_only_on_new_memories(monkeypatch):
     agent.agent_id = "harness"
     agent.memory_consolidator = AsyncMock()
     monkeypatch.setattr(
-        "machina.core.agent.session_manager.get",
+        "machina.core.session.session_manager.get",
         AsyncMock(return_value=SimpleNamespace(state={}, id=uuid.uuid4())),
     )
     monkeypatch.setattr("machina.core.agent.context_manager.get_chunks", AsyncMock(return_value=[]))
-    monkeypatch.setattr("machina.core.agent.session_manager.update_state_fields", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.update_state_fields", AsyncMock())
     seen = []
 
     def _record(sid, stage, detail):

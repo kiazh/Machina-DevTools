@@ -115,8 +115,8 @@ async def test_default_skills_reach_first_provider_call(streaming, monkeypatch):
     session = Session(id=uuid.uuid4(), context_budget=8000)
     for field in ("memory_enabled", "rag_enabled", "personality_growth_enabled"):
         monkeypatch.setattr(config, field, False)
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_recent_context", AsyncMock(return_value=[])
     )
@@ -127,10 +127,6 @@ async def test_default_skills_reach_first_provider_call(streaming, monkeypatch):
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_latest_images", AsyncMock(return_value=[])
     )
-    monkeypatch.setattr(
-        "machina.core.agent.BaseReActAgent._reserve_usage", AsyncMock(return_value=None)
-    )
-    monkeypatch.setattr("machina.core.agent.BaseReActAgent._finish_usage", AsyncMock())
 
     class Provider:
         calls = []

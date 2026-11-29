@@ -55,7 +55,7 @@ async def test_persona_applies_live_without_growth_and_clears(monkeypatch):
     monkeypatch.setattr(config, "memory_enabled", False)
     monkeypatch.setattr(config, "rag_enabled", False)
     monkeypatch.setattr(config, "persona_description", "A patient mentor with dry humor")
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_recent_context", AsyncMock(return_value=[])
     )

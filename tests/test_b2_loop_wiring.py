@@ -126,8 +126,8 @@ def _wire_session(monkeypatch, tmp_path, *, goal: str | None = None, state: dict
     session = Session(
         id=uuid.uuid4(), context_budget=8000, goal=goal, state=dict(state or {})
     )
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_recent_context", AsyncMock(return_value=[])
     )
@@ -138,8 +138,6 @@ def _wire_session(monkeypatch, tmp_path, *, goal: str | None = None, state: dict
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_latest_images", AsyncMock(return_value=[])
     )
-    monkeypatch.setattr(BaseReActAgent, "_reserve_usage", AsyncMock(return_value=None))
-    monkeypatch.setattr(BaseReActAgent, "_finish_usage", AsyncMock())
     return session
 
 
@@ -210,6 +208,8 @@ async def test_flag_off_logs_bounded_shadow_and_payloads_stay_byte_identical(
 ):
     session = _wire_session(monkeypatch, tmp_path, goal=GOAL, state={"constraints": [CONSTRAINT]})
     monkeypatch.setattr("machina.core.agent.registry", _stub_registry())
+    monkeypatch.setattr("machina.core.tool_batch.registry", _stub_registry())
+    monkeypatch.setattr("machina.core.tool_surface.registry", _stub_registry())
     store = _VerifiedStore()
     monkeypatch.setattr("machina.core.tool_views.artifact_store", store)
     monkeypatch.setattr("machina.core.request_gate.artifact_store", store)
@@ -250,7 +250,7 @@ async def test_flag_off_logs_bounded_shadow_and_payloads_stay_byte_identical(
     async def _passthrough(messages, **kwargs):
         return RequestGate(messages=messages, effective_budget=10**9, request_tokens=0)
 
-    monkeypatch.setattr("machina.core.agent.evaluate_request", _passthrough)
+    monkeypatch.setattr("machina.core.react_loop.evaluate_request", _passthrough)
     pre_provider = _ScriptedProvider(_script())
     pre_response = await ReActAgent(provider=pre_provider).run(
         session.id, "go ahead", verbose=False
@@ -312,6 +312,8 @@ async def test_wired_overflow_fits_with_pins_and_recent_group_in_both_loops(
         },
     )
     monkeypatch.setattr("machina.core.agent.registry", _stub_registry())
+    monkeypatch.setattr("machina.core.tool_batch.registry", _stub_registry())
+    monkeypatch.setattr("machina.core.tool_surface.registry", _stub_registry())
     store = _VerifiedStore()
     monkeypatch.setattr("machina.core.tool_views.artifact_store", store)
     monkeypatch.setattr("machina.core.request_gate.artifact_store", store)
@@ -403,6 +405,8 @@ async def test_wired_refusal_is_structured_with_no_provider_call_in_both_loops(
 ):
     session = _wire_session(monkeypatch, tmp_path, goal=GOAL, state={"constraints": [CONSTRAINT]})
     monkeypatch.setattr("machina.core.agent.registry", _stub_registry())
+    monkeypatch.setattr("machina.core.tool_batch.registry", _stub_registry())
+    monkeypatch.setattr("machina.core.tool_surface.registry", _stub_registry())
     _freeze_budget(monkeypatch, 1)
     config.set("request_projection_enabled", True)
 
@@ -608,7 +612,7 @@ def test_both_loops_call_the_single_shared_projection_seam():
     # 2.0 collapsed both public loops into one shared generator, so the seam
     # is asserted there and both entry points must delegate to it.
     source = inspect.getsource(agent_mod._react_loop)
-    assert "evaluate_request(" in source
+    assert "gate_fn=evaluate_request" in source
     # Neither loop carries its own projection policy or capacity math.
     assert "project_request(" not in source
     assert "shadow_report(" not in source
@@ -619,4 +623,4 @@ def test_both_loops_call_the_single_shared_projection_seam():
         assert "_react_loop(" in inspect.getsource(entry)
 
     agent_source = (REPO / "machina" / "core" / "agent.py").read_text(encoding="utf-8")
-    assert agent_source.count("evaluate_request(") == 1
+    assert "evaluate_request" not in agent_source

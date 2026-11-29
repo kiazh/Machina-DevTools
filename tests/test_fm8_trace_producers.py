@@ -51,7 +51,10 @@ def _mock_session() -> Session:
 @contextmanager
 def _managers(session):
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
     ):
         mock_sm.get = AsyncMock(return_value=session)
@@ -99,7 +102,7 @@ async def test_turn_produces_tool_delegation_and_approval_spans(tmp_path):
     set_approval_handler(None)  # headless: the terminal action pauses
     start_turn("t-fm8", session_id=str(session.id), agent_id="fm8")
     try:
-        with _managers(session), patch("machina.core.agent.registry", reg):
+        with _managers(session), patch("machina.core.agent.registry", reg), patch("machina.core.tool_batch.registry", reg), patch("machina.core.tool_surface.registry", reg):
             response = await ReActAgent(provider=provider).run(session.id, "go", verbose=False)
         assert response.needs_approval, "terminal pause expected"
     finally:
@@ -143,7 +146,7 @@ async def test_stream_turn_produces_tool_spans():
     session = _mock_session()
     start_turn("t-fm8-stream", session_id=str(session.id), agent_id="fm8")
     try:
-        with _managers(session), patch("machina.core.agent.registry", reg):
+        with _managers(session), patch("machina.core.agent.registry", reg), patch("machina.core.tool_batch.registry", reg), patch("machina.core.tool_surface.registry", reg):
             events = [
                 e
                 async for e in ReActAgent(provider=provider).run_stream(
@@ -186,7 +189,7 @@ async def test_raising_trace_backend_never_breaks_a_tool_turn(monkeypatch):
     session = _mock_session()
     start_turn("t-fm8-boom", session_id=str(session.id), agent_id="fm8")
     try:
-        with _managers(session), patch("machina.core.agent.registry", reg):
+        with _managers(session), patch("machina.core.agent.registry", reg), patch("machina.core.tool_batch.registry", reg), patch("machina.core.tool_surface.registry", reg):
             response = await ReActAgent(provider=provider).run(session.id, "go", verbose=False)
     finally:
         end_turn("t-fm8-boom", status="ok", stop_reason="completed")

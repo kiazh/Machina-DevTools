@@ -135,8 +135,8 @@ def _wire_loop(monkeypatch, tmp_path, session) -> None:
     monkeypatch.setattr(config, "max_tokens", 64)
     for field in ("memory_enabled", "rag_enabled", "personality_growth_enabled"):
         monkeypatch.setattr(config, field, False)
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_recent_context", AsyncMock(return_value=[])
     )
@@ -147,11 +147,9 @@ def _wire_loop(monkeypatch, tmp_path, session) -> None:
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_latest_images", AsyncMock(return_value=[])
     )
-    monkeypatch.setattr(BaseReActAgent, "_reserve_usage", AsyncMock(return_value=None))
-    monkeypatch.setattr(BaseReActAgent, "_finish_usage", AsyncMock())
     monkeypatch.setattr("machina.core.agent.registry", _stub_registry())
-
-
+    monkeypatch.setattr("machina.core.tool_batch.registry", _stub_registry())
+    monkeypatch.setattr("machina.core.tool_surface.registry", _stub_registry())
 def _count(messages, tool_defs, provider) -> int:
     from machina.core.prompt import _request_context_tokens
 

@@ -224,7 +224,7 @@ async def test_typed_failure_parent_charges_once_run_and_stream(
     monkeypatch.setattr("machina.tools.agents.db.fetchval", AsyncMock(return_value="harness"))
     monkeypatch.setattr(agent, "_prepare_context", AsyncMock(return_value=(parent, [])))
     monkeypatch.setattr(agent, "_flush_pending_chunks", AsyncMock())
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
     monkeypatch.setattr(agent, "_schedule_memory_consolidation", lambda *_: None)
     monkeypatch.setattr(agent, "_schedule_learning_review", lambda *_: None)
     monkeypatch.setattr(permission_broker, "guard", AsyncMock())

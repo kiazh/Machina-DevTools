@@ -28,7 +28,7 @@ def test_delegate_inline_wait_setting_is_registered_and_bounded():
     ],
 )
 def test_worker_status_is_reflected_in_tool_outcome(status, failed, outcome):
-    from machina.core.agent import _tool_outcome
+    from machina.core.agent_support import tool_outcome as _tool_outcome
 
     assert _tool_outcome({"_delegation_status": status, "_failed": failed}) == outcome
 
@@ -401,8 +401,8 @@ async def test_parallel_delegate_fan_out_runs_every_subagent(tmp_path, monkeypat
     for field in ("memory_enabled", "rag_enabled", "personality_growth_enabled"):
         monkeypatch.setattr(config, field, False)
     session = Session(id=uuid.uuid4(), context_budget=8000)
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_recent_context", AsyncMock(return_value=[])
     )
@@ -413,8 +413,6 @@ async def test_parallel_delegate_fan_out_runs_every_subagent(tmp_path, monkeypat
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_latest_images", AsyncMock(return_value=[])
     )
-    monkeypatch.setattr(BaseReActAgent, "_reserve_usage", AsyncMock(return_value=None))
-    monkeypatch.setattr(BaseReActAgent, "_finish_usage", AsyncMock())
 
     async def unexpected_approval(card):
         pytest.fail("fan-out requested approval")

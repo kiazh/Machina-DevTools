@@ -35,7 +35,7 @@ async def test_agent_does_not_call_provider_after_budget_rejection(monkeypatch):
     provider = SimpleNamespace(model="test", complete=AsyncMock())
     agent = ReActAgent(provider=provider)
     reserve = AsyncMock(side_effect=UsageBudgetExceededError("session request budget exceeded"))
-    monkeypatch.setattr("machina.core.agent.usage_store.reserve", reserve)
+    monkeypatch.setattr("machina.core.usage.usage_store.reserve", reserve)
 
     with pytest.raises(UsageBudgetExceededError, match="session request budget"):
         await agent._call_llm_with_retry([{"role": "user", "content": "hello"}], [], uuid.uuid4())
@@ -55,10 +55,10 @@ async def test_budget_error_reaches_regular_and_streaming_clients(monkeypatch):
         "_prepare_context",
         AsyncMock(return_value=(session, [{"role": "user", "content": "hello"}])),
     )
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
-    monkeypatch.setattr("machina.core.agent.plugin_registry.dispatch", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.plugins.registry.plugin_registry.dispatch", AsyncMock())
     monkeypatch.setattr(
-        "machina.core.agent.usage_store.reserve",
+        "machina.core.usage.usage_store.reserve",
         AsyncMock(side_effect=UsageBudgetExceededError("session request budget exceeded")),
     )
 

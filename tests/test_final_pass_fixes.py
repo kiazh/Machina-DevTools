@@ -31,7 +31,9 @@ def _agent(monkeypatch):
     mock_sm = AsyncMock()
     mock_sm.get = AsyncMock(return_value=session)
     mock_sm.update_activity = AsyncMock()
-    monkeypatch.setattr(mod, "session_manager", mock_sm)
+    monkeypatch.setattr("machina.core.agent_support.session_manager", mock_sm)
+    monkeypatch.setattr("machina.core.post_turn.session_manager", mock_sm)
+    monkeypatch.setattr("machina.core.turn_phases.session_manager", mock_sm)
     monkeypatch.setattr(mod, "context_manager", AsyncMock())
     monkeypatch.setattr(
         ReActAgent,

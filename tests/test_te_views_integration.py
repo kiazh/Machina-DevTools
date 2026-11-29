@@ -35,8 +35,8 @@ def _wire_session(monkeypatch, tmp_path):
     for field in ("memory_enabled", "rag_enabled", "personality_growth_enabled"):
         monkeypatch.setattr(config, field, False)
     session = Session(id=uuid.uuid4(), context_budget=8000)
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_recent_context", AsyncMock(return_value=[])
     )
@@ -47,8 +47,6 @@ def _wire_session(monkeypatch, tmp_path):
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_latest_images", AsyncMock(return_value=[])
     )
-    monkeypatch.setattr(BaseReActAgent, "_reserve_usage", AsyncMock(return_value=None))
-    monkeypatch.setattr(BaseReActAgent, "_finish_usage", AsyncMock())
     return session
 
 

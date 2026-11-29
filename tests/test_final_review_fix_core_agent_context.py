@@ -25,6 +25,8 @@ import pytest
 
 from machina.core.agent import BaseReActAgent
 from machina.core.models import AgentResponse, LLMResponse
+from machina.core.tool_results import ToolResultRecorder
+from machina.core.turn_phases import TurnPhases
 from machina.tools.base import Tool, registry
 
 
@@ -34,6 +36,8 @@ class _StubAgent(BaseReActAgent):
     def __init__(self) -> None:  # noqa: D107 - test double
         self.agent_id = "test-agent"
         self.allowed_tools = None
+        self.tool_results = ToolResultRecorder(self)
+        self.turn_phases = TurnPhases(self)
 
 
 def _tool_call(name: str, args: dict, idx: int) -> dict:
@@ -168,7 +172,7 @@ async def test_flush_retains_on_failure_and_clears_on_success(monkeypatch):
     """code_review #6: clear only on a confirmed flush; retain on failure."""
     import machina.core.agent as agent_mod
 
-    agent = BaseReActAgent.__new__(BaseReActAgent)
+    agent = BaseReActAgent(provider=object())
     agent.agent_id = "harness"
     chunks = [
         {
@@ -199,7 +203,7 @@ async def test_cancellation_safe_flush_keeps_chunks_on_failure(monkeypatch):
     """The cancellation path must not clear a batch it never persisted."""
     import machina.core.agent as agent_mod
 
-    agent = BaseReActAgent.__new__(BaseReActAgent)
+    agent = BaseReActAgent(provider=object())
     agent.agent_id = "harness"
     chunks = [
         {
@@ -230,7 +234,7 @@ async def test_cancellation_safe_flush_keeps_chunks_on_failure(monkeypatch):
 async def test_cancellation_safe_flush_clears_on_success(monkeypatch):
     import machina.core.agent as agent_mod
 
-    agent = BaseReActAgent.__new__(BaseReActAgent)
+    agent = BaseReActAgent(provider=object())
     agent.agent_id = "harness"
     chunks = [
         {
@@ -465,7 +469,7 @@ async def test_closing_run_stream_flushes_completed_tool_before_return(sleep_too
     from machina.core.agent import ReActAgent
     from machina.core.models import StreamEvent
 
-    agent = ReActAgent.__new__(ReActAgent)
+    agent = ReActAgent(provider=SimpleNamespace())
     agent.agent_id = "test-agent"
     agent.allowed_tools = None
     agent.provider = SimpleNamespace()
@@ -515,7 +519,7 @@ async def test_run_joins_post_tool_flush_during_repeated_cancellation(sleep_tool
     from machina.core import agent as agent_module
     from machina.core.agent import ReActAgent
 
-    agent = ReActAgent.__new__(ReActAgent)
+    agent = ReActAgent(provider=SimpleNamespace())
     agent.agent_id = "test-agent"
     agent.allowed_tools = None
     agent.provider = SimpleNamespace()
@@ -590,13 +594,17 @@ async def test_closing_text_stream_joins_provider_and_usage_finalization(
         await asyncio.sleep(0)
         order.append("usage")
 
-    agent = ReActAgent.__new__(ReActAgent)
+    agent = ReActAgent(provider=SimpleNamespace())
     agent.agent_id = "test-agent"
     agent.allowed_tools = None
     agent.provider = Provider()
+    agent.llm_calls.provider = agent.provider
+    monkeypatch.setattr(agent.llm_calls, "finish", finish)
+    monkeypatch.setattr(
+        "machina.core.agent_support.session_manager.get",
+        AsyncMock(return_value=SimpleNamespace(state={})),
+    )
     monkeypatch.setattr(agent, "_prepare_context", AsyncMock(return_value=(SimpleNamespace(), [])))
-    monkeypatch.setattr(agent, "_reserve_usage", AsyncMock(return_value=uuid.uuid4()))
-    monkeypatch.setattr(agent, "_finish_usage", finish)
     monkeypatch.setattr(agent, "_condense_history", lambda messages: None)
     monkeypatch.setattr(agent, "_tool_defs", lambda: [])
     monkeypatch.setattr(agent_module, "_effective_turn_budget", lambda *args: 1000)

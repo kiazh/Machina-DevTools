@@ -141,8 +141,8 @@ async def test_prepare_context_sends_prior_conversation_to_the_model(monkeypatch
     monkeypatch.setattr(config, "memory_enabled", False)
     monkeypatch.setattr(config, "personality_growth_enabled", False)
     monkeypatch.setattr(config, "rag_enabled", False)
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
-    monkeypatch.setattr("machina.core.agent.plugin_registry.dispatch", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.plugins.registry.plugin_registry.dispatch", AsyncMock())
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_recent_context",
         AsyncMock(return_value=[]),
@@ -190,10 +190,10 @@ async def test_prepare_context_persists_compacted_boundary_and_anchor(monkeypatc
     monkeypatch.setattr(config, "memory_enabled", False)
     monkeypatch.setattr(config, "personality_growth_enabled", False)
     monkeypatch.setattr(config, "rag_enabled", False)
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
     update_state = AsyncMock(return_value={})
-    monkeypatch.setattr("machina.core.agent.session_manager.update_state_fields", update_state)
-    monkeypatch.setattr("machina.core.agent.plugin_registry.dispatch", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.update_state_fields", update_state)
+    monkeypatch.setattr("machina.plugins.registry.plugin_registry.dispatch", AsyncMock())
     monkeypatch.setattr(
         "machina.core.agent.context_manager.get_recent_context",
         AsyncMock(return_value=[]),

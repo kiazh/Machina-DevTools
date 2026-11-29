@@ -145,8 +145,8 @@ def _setup_agent(monkeypatch):
     ):
         monkeypatch.setattr(config, name, False)
     session = Session(id=uuid.uuid4(), agent_id="v2-hints-test", execution_mode="workspace")
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
     for method in (
         "add_chunk",
         "add_chunks_batch",
@@ -157,8 +157,8 @@ def _setup_agent(monkeypatch):
         monkeypatch.setattr(
             f"machina.core.agent.context_manager.{method}", AsyncMock(return_value=[])
         )
-    monkeypatch.setattr("machina.core.agent.usage_store.reserve", AsyncMock(return_value=None))
-    monkeypatch.setattr("machina.core.agent.usage_store.finish", AsyncMock())
+    monkeypatch.setattr("machina.core.usage.usage_store.reserve", AsyncMock(return_value=None))
+    monkeypatch.setattr("machina.core.usage.usage_store.finish", AsyncMock())
 
     class Provider:
         model = "v2-hint-fixture"

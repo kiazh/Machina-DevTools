@@ -1392,7 +1392,12 @@ class TestReActAgent:
 
     async def test_agent_run_no_tool_calls(self, mock_provider, mock_session):
         """Test agent run with no tool calls."""
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+            patch("machina.core.agent_support.session_manager", mock_sm),
+            patch("machina.core.post_turn.session_manager", mock_sm),
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -1438,7 +1443,16 @@ class TestReActAgent:
 
         mock_provider.complete = AsyncMock(side_effect=[tool_call_response, final_response])
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -1457,7 +1471,12 @@ class TestReActAgent:
 
     async def test_agent_session_not_found(self, mock_provider):
         """Test agent run with non-existent session."""
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+            patch("machina.core.agent_support.session_manager", mock_sm),
+            patch("machina.core.post_turn.session_manager", mock_sm),
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=None)
 
             agent = ReActAgent(provider=mock_provider)
@@ -1493,7 +1512,16 @@ class TestReActAgent:
         )
         mock_provider.complete = AsyncMock(side_effect=[tool_call_response] * 12 + [final_response])
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 

@@ -553,11 +553,11 @@ class TestConsolidationWatermarkRetry:
         import importlib
         from types import SimpleNamespace
 
-        from machina.core.agent import BaseReActAgent
         from machina.core.models import ContextChunk
+        from machina.core.post_turn import PostTurn
 
-        agent_module = importlib.import_module("machina.core.agent")
         consolidator_module = importlib.import_module("machina.memory.consolidator")
+        post_turn_module = importlib.import_module("machina.core.post_turn")
         usage_module = importlib.import_module("machina.core.usage")
 
         sid = uuid.uuid4()
@@ -614,22 +614,26 @@ class TestConsolidationWatermarkRetry:
             return SimpleNamespace(content=responses.pop(0))
 
         store = _Store()
-        agent = BaseReActAgent.__new__(BaseReActAgent)
-        agent.agent_id = "harness"
-        agent.memory_consolidator = MemoryConsolidator(llm_provider=object(), store=store)
+        post_turn = PostTurn(
+            agent_id="harness",
+            consolidator=MemoryConsolidator(llm_provider=object(), store=store),
+            provider=object(),
+            delegated=False,
+            consolidation_tasks=set(),
+            learning_tasks=set(),
+        )
 
         with (
             patch.object(consolidator_module, "db", SimpleNamespace(connected=False)),
             patch.object(consolidator_module, "context_manager", context),
-            patch.object(agent_module, "context_manager", context),
-            patch.object(agent_module, "session_manager", sessions),
+            patch.object(post_turn_module, "session_manager", sessions),
             patch.object(usage_module.usage_store, "complete_call", complete),
         ):
-            await agent._consolidate_memories(sid)
+            await post_turn.consolidate(sid)
             assert "mem_consolidated_up_to" not in session.state
             assert len(responses) == 1, "invalid extraction must stay retryable"
 
-            await agent._consolidate_memories(sid)
+            await post_turn.consolidate(sid)
             assert session.state.get("mem_consolidated_up_to", {}).get("id") == str(chunk.id)
             assert len(responses) == 0, "the retry must re-extract the same range"
 

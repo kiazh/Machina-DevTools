@@ -891,7 +891,7 @@ async def test_review_cap_still_enforced_after_recovery(db_pool, monkeypatch, tm
             digest,
         )
 
-    from machina.core.agent import _pending_learning_reviews
+    from machina.core.background_tasks import pending_learning_reviews as _pending_learning_reviews
 
     class _CountingReviewer:
         def __init__(self):

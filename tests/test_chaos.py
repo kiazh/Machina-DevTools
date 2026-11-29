@@ -62,7 +62,16 @@ class TestLLMChaos:
             )
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -128,7 +137,16 @@ class TestLLMChaos:
             ]
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -150,7 +168,16 @@ class TestLLMChaos:
         provider = AsyncMock()
         provider.complete = AsyncMock(side_effect=TimeoutError("LLM timeout"))
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -172,7 +199,16 @@ class TestLLMChaos:
         provider = AsyncMock()
         provider.complete = AsyncMock(side_effect=Exception("429 Too Many Requests"))
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -200,7 +236,16 @@ class TestLLMChaos:
             )
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -229,7 +274,16 @@ class TestLLMChaos:
             )
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -257,7 +311,16 @@ class TestLLMChaos:
             )
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -337,7 +400,16 @@ class TestToolChaos:
             ]
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -347,7 +419,15 @@ class TestToolChaos:
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
                 mock_cm.get_recent_context = AsyncMock(return_value=[])
 
-                with patch("machina.core.agent.registry", test_registry):
+                with (
+
+                    patch("machina.core.agent.registry", test_registry),
+
+                    patch("machina.core.tool_batch.registry", test_registry),
+
+                    patch("machina.core.tool_surface.registry", test_registry),
+
+                ):
                     agent = ReActAgent(provider=provider)
                     response = await agent.run(mock_session.id, "test", verbose=False)
 
@@ -384,7 +464,16 @@ class TestToolChaos:
             ]
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -394,7 +483,15 @@ class TestToolChaos:
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
                 mock_cm.get_recent_context = AsyncMock(return_value=[])
 
-                with patch("machina.core.agent.registry", test_registry):
+                with (
+
+                    patch("machina.core.agent.registry", test_registry),
+
+                    patch("machina.core.tool_batch.registry", test_registry),
+
+                    patch("machina.core.tool_surface.registry", test_registry),
+
+                ):
                     # Pin a short per-tool timeout so this test exercises the
                     # timeout *mechanism* deterministically, independent of the
                     # production default (which is sized for slow network tools).
@@ -451,7 +548,16 @@ class TestToolChaos:
             ]
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -461,7 +567,15 @@ class TestToolChaos:
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
                 mock_cm.get_recent_context = AsyncMock(return_value=[])
 
-                with patch("machina.core.agent.registry", test_registry):
+                with (
+
+                    patch("machina.core.agent.registry", test_registry),
+
+                    patch("machina.core.tool_batch.registry", test_registry),
+
+                    patch("machina.core.tool_surface.registry", test_registry),
+
+                ):
                     agent = ReActAgent(provider=provider)
                     response = await agent.run(mock_session.id, "test", verbose=False)
 
@@ -496,7 +610,16 @@ class TestToolChaos:
             ]
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -506,7 +629,15 @@ class TestToolChaos:
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
                 mock_cm.get_recent_context = AsyncMock(return_value=[])
 
-                with patch("machina.core.agent.registry", test_registry):
+                with (
+
+                    patch("machina.core.agent.registry", test_registry),
+
+                    patch("machina.core.tool_batch.registry", test_registry),
+
+                    patch("machina.core.tool_surface.registry", test_registry),
+
+                ):
                     agent = ReActAgent(provider=provider)
                     response = await agent.run(mock_session.id, "test", verbose=False)
 
@@ -533,7 +664,16 @@ class TestContextChaos:
             )
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -570,7 +710,16 @@ class TestContextChaos:
             )
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -597,7 +746,16 @@ class TestContextChaos:
         provider = AsyncMock()
         provider.complete = AsyncMock()
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=None)
 
             agent = ReActAgent(provider=provider)
@@ -633,7 +791,16 @@ class TestDatabaseChaos:
             )
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -684,7 +851,16 @@ class TestDatabaseChaos:
             # acknowledgement the flush correctly retains the batch and retries.
             return [SimpleNamespace(id=chunk.get("id")) for chunk in args[0]]
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -714,7 +890,16 @@ class TestDatabaseChaos:
             )
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -751,7 +936,16 @@ class TestStreamingChaos:
 
         provider.stream_complete = interrupted_stream
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -789,7 +983,16 @@ class TestStreamingChaos:
 
         provider.stream_complete = malformed_stream
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -828,7 +1031,16 @@ class TestConcurrentChaos:
             )
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -887,7 +1099,16 @@ class TestConcurrentChaos:
             ]
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -897,7 +1118,15 @@ class TestConcurrentChaos:
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
                 mock_cm.get_recent_context = AsyncMock(return_value=[])
 
-                with patch("machina.core.agent.registry", test_registry):
+                with (
+
+                    patch("machina.core.agent.registry", test_registry),
+
+                    patch("machina.core.tool_batch.registry", test_registry),
+
+                    patch("machina.core.tool_surface.registry", test_registry),
+
+                ):
                     agent = ReActAgent(provider=provider)
 
                     # Run multiple agents concurrently
@@ -979,7 +1208,16 @@ class TestRecoveryChaos:
             ]
         )
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -989,7 +1227,15 @@ class TestRecoveryChaos:
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
                 mock_cm.get_recent_context = AsyncMock(return_value=[])
 
-                with patch("machina.core.agent.registry", test_registry):
+                with (
+
+                    patch("machina.core.agent.registry", test_registry),
+
+                    patch("machina.core.tool_batch.registry", test_registry),
+
+                    patch("machina.core.tool_surface.registry", test_registry),
+
+                ):
                     agent = ReActAgent(provider=provider)
                     response = await agent.run(mock_session.id, "test", verbose=False)
 
@@ -1024,7 +1270,16 @@ class TestRecoveryChaos:
         )
         provider.complete = AsyncMock(side_effect=[tool_response] * 3 + [final_response])
 
-        with patch("machina.core.agent.session_manager") as mock_sm:
+        with (
+
+            patch("machina.core.context_prep.session_manager") as mock_sm,
+
+            patch("machina.core.agent_support.session_manager", mock_sm),
+
+            patch("machina.core.post_turn.session_manager", mock_sm),
+
+            patch("machina.core.turn_phases.session_manager", mock_sm),
+        ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
@@ -1034,7 +1289,15 @@ class TestRecoveryChaos:
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
                 mock_cm.get_recent_context = AsyncMock(return_value=[])
 
-                with patch("machina.core.agent.registry", test_registry):
+                with (
+
+                    patch("machina.core.agent.registry", test_registry),
+
+                    patch("machina.core.tool_batch.registry", test_registry),
+
+                    patch("machina.core.tool_surface.registry", test_registry),
+
+                ):
                     agent = ReActAgent(provider=provider)
                     response = await agent.run(mock_session.id, "test", verbose=False)
 

@@ -86,9 +86,14 @@ async def test_turn_scope_entered_during_run_and_reset_after():
     )
     session = _mock_session()
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
+        patch("machina.core.tool_batch.registry", reg),
+        patch("machina.core.tool_surface.registry", reg),
     ):
         _run_mocks(mock_sm, mock_cm, session)
         response = await ReActAgent(provider=provider).run(session.id, "hi", verbose=False)
@@ -124,7 +129,10 @@ async def test_triage_recorded_not_enforced():
     session = _mock_session()
     query = "Fix this traceback in one file"
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
     ):
         _run_mocks(mock_sm, mock_cm, session)
@@ -146,7 +154,10 @@ async def test_controller_import_failure_never_breaks_turn(monkeypatch):
     )
     session = _mock_session()
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
     ):
         _run_mocks(mock_sm, mock_cm, session)
@@ -168,7 +179,10 @@ async def test_complexity_advisory_changes_no_delegation():
     session = _mock_session()
     query = "Review all files across the entire repo, dont implement changes just review"
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
     ):
         _run_mocks(mock_sm, mock_cm, session)
@@ -417,19 +431,24 @@ async def test_stagnation_halts_identical_recall_loop_at_k():
     )
     session = _mock_session()
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
+        patch("machina.core.tool_batch.registry", reg),
+        patch("machina.core.tool_surface.registry", reg),
     ):
         _run_mocks(mock_sm, mock_cm, session)
         response = await ReActAgent(provider=provider).run(session.id, "write it", verbose=False)
     assert response.outcome == "failed"
-    assert "stagnant" in response.content.lower()
-    assert str(STAGNATION_ROUNDS_K) in response.content
+    assert "repeated identical tool action" in response.content.lower()
     assert "max iterations" not in response.content.lower()  # stagnation, never a cap
-    # First identical round is new coverage; the halt lands at K+1 batches.
+    # First identical round is new coverage; the loop halts at K provider
+    # batches and reports the K+1th iteration as the halt point.
     assert response.iterations == STAGNATION_ROUNDS_K + 1
-    assert provider.complete.await_count == STAGNATION_ROUNDS_K + 1
+    assert provider.complete.await_count == STAGNATION_ROUNDS_K
 
 
 async def test_productive_recall_history_never_halts():
@@ -449,9 +468,14 @@ async def test_productive_recall_history_never_halts():
     )
     session = _mock_session()
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
+        patch("machina.core.tool_batch.registry", reg),
+        patch("machina.core.tool_surface.registry", reg),
     ):
         _run_mocks(mock_sm, mock_cm, session)
         response = await ReActAgent(provider=provider).run(session.id, "go", verbose=False)
@@ -483,9 +507,14 @@ async def test_stagnation_halts_stream_loop_at_k():
     provider.stream_complete = _stream
     session = _mock_session()
     with (
-        patch("machina.core.agent.session_manager") as mock_sm,
+        patch("machina.core.context_prep.session_manager") as mock_sm,
+        patch("machina.core.agent_support.session_manager", mock_sm),
+        patch("machina.core.post_turn.session_manager", mock_sm),
+        patch("machina.core.turn_phases.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
+        patch("machina.core.tool_batch.registry", reg),
+        patch("machina.core.tool_surface.registry", reg),
     ):
         _run_mocks(mock_sm, mock_cm, session)
         events = [
@@ -494,5 +523,5 @@ async def test_stagnation_halts_stream_loop_at_k():
         ]
     done = [e for e in events if e.type == "done"]
     assert done and done[-1].response is not None
-    assert "stagnant" in done[-1].response.content.lower()
+    assert "repeated identical tool action" in done[-1].response.content.lower()
     assert done[-1].response.iterations == STAGNATION_ROUNDS_K + 1

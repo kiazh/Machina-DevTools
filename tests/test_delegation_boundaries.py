@@ -141,7 +141,7 @@ async def bare_agent(monkeypatch):
     monkeypatch.setattr(agent, "_flush_pending_chunks", AsyncMock())
     monkeypatch.setattr(agent, "_schedule_memory_consolidation", lambda *_: None)
     monkeypatch.setattr(agent, "_schedule_learning_review", lambda *_: None)
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
     monkeypatch.setattr(permission_broker, "guard", AsyncMock())
     monkeypatch.setattr(
         "machina.core.execution_context.resolve_execution_context",

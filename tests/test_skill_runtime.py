@@ -84,12 +84,12 @@ async def test_matching_skill_instructions_activate_automatically(tmp_path, monk
     async def add_chunk(*args, **kwargs):
         return None
 
-    monkeypatch.setattr("machina.core.agent.session_manager.get", session_get)
+    monkeypatch.setattr("machina.core.session.session_manager.get", session_get)
     monkeypatch.setattr("machina.core.agent.context_manager.add_chunk", add_chunk)
     monkeypatch.setattr("machina.core.agent.context_manager.get_recent_context", no_result)
     monkeypatch.setattr("machina.core.agent.context_manager.search_archive_text", no_result)
     monkeypatch.setattr("machina.core.agent.context_manager.get_latest_images", no_result)
-    monkeypatch.setattr("machina.core.agent.plugin_registry.dispatch", add_chunk)
+    monkeypatch.setattr("machina.plugins.registry.plugin_registry.dispatch", add_chunk)
 
     class Retriever:
         async def retrieve(self, **kwargs):

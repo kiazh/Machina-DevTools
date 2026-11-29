@@ -202,7 +202,11 @@ async def test_executed_tool_streams_completed_outcome():
         return "ok"
 
     session_id = uuid.uuid4()
-    with patch("machina.core.agent.registry", reg):
+    with (
+        patch("machina.core.agent.registry", reg),
+        patch("machina.core.tool_batch.registry", reg),
+        patch("machina.core.tool_surface.registry", reg),
+    ):
         agent = BaseReActAgent(provider=AsyncMock(), agent_id="r4-022-completed")
         events, made = await _collect(agent, _tool_response("r4_022_probe_tool", {}), session_id)
 

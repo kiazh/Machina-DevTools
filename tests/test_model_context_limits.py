@@ -96,8 +96,8 @@ async def test_cumulative_usage_does_not_stop_a_small_current_request(monkeypatc
         ),
     )
     monkeypatch.setattr(agent, "_flush_pending_chunks", AsyncMock())
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
     monkeypatch.setattr(agent, "_schedule_memory_consolidation", lambda *_: None)
     monkeypatch.setattr(agent, "_schedule_learning_review", lambda *_: None)
     calls = []
@@ -147,8 +147,8 @@ async def test_true_request_overflow_stops_before_provider_call(monkeypatch, str
         ),
     )
     monkeypatch.setattr(agent, "_flush_pending_chunks", AsyncMock())
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
     monkeypatch.setattr(agent, "_schedule_memory_consolidation", lambda *_: None)
     call = AsyncMock(return_value=LLMResponse(content="wrong", model="codellama"))
     monkeypatch.setattr(agent, "_call_llm_with_retry", call)
@@ -190,8 +190,8 @@ async def test_real_loop_preserves_long_context_and_executes_reported_chain(
         "compression_enabled",
     ):
         monkeypatch.setattr(config, field, False)
-    monkeypatch.setattr("machina.core.agent.session_manager.get", AsyncMock(return_value=session))
-    monkeypatch.setattr("machina.core.agent.session_manager.update_activity", AsyncMock())
+    monkeypatch.setattr("machina.core.session.session_manager.get", AsyncMock(return_value=session))
+    monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
     for method in ("add_chunk", "add_chunks_batch", "search_archive_text", "get_latest_images"):
         monkeypatch.setattr(context_module.context_manager, method, AsyncMock(return_value=[]))
     monkeypatch.setattr(
