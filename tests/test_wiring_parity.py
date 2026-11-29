@@ -90,6 +90,8 @@ async def test_turn_scope_entered_during_run_and_reset_after():
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
@@ -133,6 +135,8 @@ async def test_triage_recorded_not_enforced():
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
     ):
         _run_mocks(mock_sm, mock_cm, session)
@@ -158,6 +162,8 @@ async def test_controller_import_failure_never_breaks_turn(monkeypatch):
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
     ):
         _run_mocks(mock_sm, mock_cm, session)
@@ -183,6 +189,8 @@ async def test_complexity_advisory_changes_no_delegation():
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
     ):
         _run_mocks(mock_sm, mock_cm, session)
@@ -435,6 +443,8 @@ async def test_stagnation_halts_identical_recall_loop_at_k():
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
@@ -472,6 +482,8 @@ async def test_productive_recall_history_never_halts():
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
@@ -511,6 +523,8 @@ async def test_stagnation_halts_stream_loop_at_k():
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),

@@ -42,11 +42,16 @@ def test_listeners_fan_out_and_isolate_failures():
 async def test_consolidation_notifies_only_on_new_memories(monkeypatch):
     from types import SimpleNamespace
 
-    from machina.core.agent import BaseReActAgent
+    from machina.core.post_turn import PostTurn
 
-    agent = BaseReActAgent.__new__(BaseReActAgent)
-    agent.agent_id = "harness"
-    agent.memory_consolidator = AsyncMock()
+    post_turn = PostTurn(
+        agent_id="harness",
+        consolidator=AsyncMock(),
+        provider=object(),
+        delegated=False,
+        consolidation_tasks=set(),
+        learning_tasks=set(),
+    )
     monkeypatch.setattr(
         "machina.core.session.session_manager.get",
         AsyncMock(return_value=SimpleNamespace(state={}, id=uuid.uuid4())),
@@ -60,15 +65,15 @@ async def test_consolidation_notifies_only_on_new_memories(monkeypatch):
 
     add_growth_listener(_record)
     try:
-        agent.memory_consolidator.consolidate_session = AsyncMock(
+        post_turn.memory_consolidator.consolidate_session = AsyncMock(
             return_value=SimpleNamespace(entries=[], checkpoint=None)
         )
-        await agent._consolidate_memories(uuid.uuid4())
+        await post_turn.consolidate(uuid.uuid4())
         assert seen == []
-        agent.memory_consolidator.consolidate_session = AsyncMock(
+        post_turn.memory_consolidator.consolidate_session = AsyncMock(
             return_value=SimpleNamespace(entries=[{"a": 1}, {"b": 2}], checkpoint=None)
         )
-        await agent._consolidate_memories(uuid.uuid4())
+        await post_turn.consolidate(uuid.uuid4())
         assert seen == [("consolidation_done", "2 new memories")]
     finally:
         remove_growth_listener(_record)
@@ -76,12 +81,17 @@ async def test_consolidation_notifies_only_on_new_memories(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_review_notifies_only_when_staged(monkeypatch):
-    from machina.core.agent import BaseReActAgent
     from machina.core.models import AgentResponse
+    from machina.core.post_turn import PostTurn
 
-    agent = BaseReActAgent.__new__(BaseReActAgent)
-    agent.agent_id = "harness"
-    agent.provider = AsyncMock()
+    post_turn = PostTurn(
+        agent_id="harness",
+        consolidator=None,
+        provider=AsyncMock(),
+        delegated=False,
+        consolidation_tasks=set(),
+        learning_tasks=set(),
+    )
     seen = []
 
     def _record(sid, stage, detail):
@@ -96,7 +106,7 @@ async def test_review_notifies_only_when_staged(monkeypatch):
             "review_turn",
             AsyncMock(return_value=None),
         )
-        await agent._review_learning(
+        await post_turn.review_learning(
             uuid.uuid4(),
             "did something reusable",
             AgentResponse(content="done " * 10, iterations=1),
@@ -107,7 +117,7 @@ async def test_review_notifies_only_when_staged(monkeypatch):
             "review_turn",
             AsyncMock(return_value={"id": "r1", "status": "pending", "autoApplied": False}),
         )
-        await agent._review_learning(
+        await post_turn.review_learning(
             uuid.uuid4(),
             "did something reusable",
             AgentResponse(content="done " * 10, iterations=1),
@@ -127,7 +137,7 @@ async def test_review_notifies_only_when_staged(monkeypatch):
                 }
             ),
         )
-        await agent._review_learning(
+        await post_turn.review_learning(
             uuid.uuid4(),
             "did something reusable",
             AgentResponse(content="done " * 10, iterations=1),

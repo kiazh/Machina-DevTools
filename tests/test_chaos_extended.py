@@ -1361,6 +1361,10 @@ class TestAgentStreamInterruption:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -1414,6 +1418,10 @@ class TestAgentProviderEdgeCases:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -1452,6 +1460,10 @@ class TestAgentProviderEdgeCases:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -1508,6 +1520,10 @@ class TestAgentProviderEdgeCases:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()

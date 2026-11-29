@@ -55,6 +55,8 @@ def _managers(session):
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
     ):
         mock_sm.get = AsyncMock(return_value=session)

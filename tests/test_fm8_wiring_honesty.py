@@ -17,6 +17,7 @@ RED-first coverage (verified failing before the wave-4 fix):
 from __future__ import annotations
 
 import json
+import itertools
 import logging
 import uuid
 from contextlib import contextmanager
@@ -27,7 +28,7 @@ from machina.core.models import LLMResponse, Session, StreamEvent
 
 
 def _mock_session():
-    return Session(id=uuid.uuid4(), title="Test", context_budget=8000)
+    return Session(id=uuid.uuid4(), title="Test", context_budget=100_000)
 
 
 def _run_mocks(mock_sm, mock_cm, session, flushed=None):
@@ -60,6 +61,9 @@ def _stream_once(*responses):
     return _stream
 
 
+_CALL_SEQ = itertools.count()
+
+
 def _recall_response(query: str) -> LLMResponse:
     return LLMResponse(
         content="",
@@ -67,7 +71,8 @@ def _recall_response(query: str) -> LLMResponse:
         usage={"total_tokens": 5},
         tool_calls=[
             {
-                "id": "c1",
+                "id": f"c{next(_CALL_SEQ)}",
+                "type": "function",
                 "function": {"name": "session_recall", "arguments": json.dumps({"query": query})},
             }
         ],
@@ -92,8 +97,8 @@ def _tool_response(name: str, args: dict, call_id: str = "call-1") -> LLMRespons
 def _assert_state_write(state, expected_rounds: int) -> None:
     assert state["tool_calls"] == expected_rounds
     assert state["evidence"]["session_recall"] == expected_rounds
-    assert "stagnant" in state["reason"].lower()
-    assert "recorded as session state" in state["stop_text"]
+    assert "repeated identical tool action" in state["reason"].lower()
+    assert "turn stopped to prevent a loop" in state["stop_text"].lower()
     assert "max iterations" not in state["stop_text"].lower()
 
 
@@ -123,6 +128,8 @@ async def test_stagnation_stop_is_session_state_not_context_chunk():
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
@@ -132,7 +139,7 @@ async def test_stagnation_stop_is_session_state_not_context_chunk():
         response = await ReActAgent(provider=provider).run(session.id, "go", verbose=False)
 
     assert response.outcome == "failed"
-    rounds = response.iterations  # K+1 batches, each one recall round
+    rounds = response.iterations - 1  # K completed batches, each one recall round
     assert rounds >= STAGNATION_ROUNDS_K
     # The stop marker must NOT be persisted as a context chunk: chunks are
     # replayed into the next turn's recent-context window.
@@ -170,6 +177,8 @@ async def test_stream_stagnation_stop_is_session_state_not_context_chunk():
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
@@ -190,7 +199,7 @@ async def test_stream_stagnation_stop_is_session_state_not_context_chunk():
     ), "stagnation marker leaked into persisted context chunks"
     mock_sm.update_state_fields.assert_awaited()
     fields = mock_sm.update_state_fields.await_args.args[1]
-    _assert_state_write(fields["stagnation_stop"], response.iterations)
+    _assert_state_write(fields["stagnation_stop"], response.iterations - 1)
 
 
 # ─── #4: eager section-token dump guarded by DEBUG ───────────────────────────
@@ -360,6 +369,8 @@ async def test_run_and_run_stream_call_the_same_wiring_helpers(monkeypatch):
         patch("machina.core.agent_support.session_manager", mock_sm),
         patch("machina.core.post_turn.session_manager", mock_sm),
         patch("machina.core.turn_phases.session_manager", mock_sm),
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+        patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
@@ -380,6 +391,8 @@ async def test_run_and_run_stream_call_the_same_wiring_helpers(monkeypatch):
         patch("machina.core.agent_support.session_manager", mock_sm2),
         patch("machina.core.post_turn.session_manager", mock_sm2),
         patch("machina.core.turn_phases.session_manager", mock_sm2),
+        patch("machina.core.turn_flow.session_manager", mock_sm2),
+        patch("machina.core.react_terminals.session_manager", mock_sm2),
         patch("machina.core.agent.context_manager") as mock_cm2,
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),

@@ -71,6 +71,10 @@ class TestLLMChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -146,6 +150,10 @@ class TestLLMChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -177,6 +185,10 @@ class TestLLMChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -208,6 +220,10 @@ class TestLLMChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -245,6 +261,10 @@ class TestLLMChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -283,6 +303,10 @@ class TestLLMChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -320,6 +344,10 @@ class TestLLMChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -409,6 +437,10 @@ class TestToolChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -473,6 +505,10 @@ class TestToolChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -557,6 +593,10 @@ class TestToolChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -619,6 +659,10 @@ class TestToolChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -673,6 +717,10 @@ class TestContextChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -719,6 +767,10 @@ class TestContextChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -755,6 +807,10 @@ class TestContextChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=None)
 
@@ -800,6 +856,10 @@ class TestDatabaseChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -860,6 +920,10 @@ class TestDatabaseChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -899,6 +963,10 @@ class TestDatabaseChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -945,6 +1013,10 @@ class TestStreamingChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -992,6 +1064,10 @@ class TestStreamingChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -1040,6 +1116,10 @@ class TestConcurrentChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -1108,6 +1188,10 @@ class TestConcurrentChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -1217,6 +1301,10 @@ class TestRecoveryChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
@@ -1279,6 +1367,10 @@ class TestRecoveryChaos:
             patch("machina.core.post_turn.session_manager", mock_sm),
 
             patch("machina.core.turn_phases.session_manager", mock_sm),
+
+            patch("machina.core.turn_flow.session_manager", mock_sm),
+
+            patch("machina.core.react_terminals.session_manager", mock_sm),
         ):
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()

@@ -49,6 +49,10 @@ async def test_failed_flush_batch_is_retained_and_retried_at_turn_close():
         patch("machina.core.post_turn.session_manager", mock_sm),
 
         patch("machina.core.turn_phases.session_manager", mock_sm),
+
+        patch("machina.core.turn_flow.session_manager", mock_sm),
+
+        patch("machina.core.react_terminals.session_manager", mock_sm),
     ):
         mock_sm.get = AsyncMock(return_value=session)
         mock_sm.update_activity = AsyncMock()

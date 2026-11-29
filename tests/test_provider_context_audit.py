@@ -38,11 +38,13 @@ def _stream_provider(chunks):
 
     response.aiter_lines = lines
 
-    @asynccontextmanager
-    async def stream(*args, **kwargs):
-        yield response
+    response.aclose = AsyncMock()
 
-    provider.client.stream.side_effect = stream
+    async def send(*args, **kwargs):
+        return response
+
+    provider.client.build_request = MagicMock(return_value=MagicMock())
+    provider.client.send = AsyncMock(side_effect=send)
     return provider
 
 
@@ -110,9 +112,12 @@ async def test_agent_configured_output_limit_reaches_both_provider_paths(monkeyp
         yield StreamEvent(type="done", response=LLMResponse(content="done", model="fake"))
 
     provider.stream_complete = stream
+    from machina.core.llm_calls import LLMCaller
+
     agent = BaseReActAgent.__new__(BaseReActAgent)
     agent.provider = provider
     agent.agent_id = "test"
+    agent.llm_calls = LLMCaller(provider, agent.agent_id)
     reserve = AsyncMock(return_value=None)
     monkeypatch.setattr(usage_store, "reserve", reserve)
     monkeypatch.setattr(usage_store, "finish", AsyncMock())
@@ -127,7 +132,10 @@ async def test_agent_configured_output_limit_reaches_both_provider_paths(monkeyp
 
 
 def test_latest_tool_batch_preserves_all_results_and_valid_message_order():
+    from machina.core.tool_results import ToolResultRecorder
+
     agent = BaseReActAgent.__new__(BaseReActAgent)
+    agent.tool_results = ToolResultRecorder(agent)
     calls = [
         {
             "id": f"c{i}",
@@ -217,12 +225,14 @@ def _anthropic_stream_client(lines):
 
     response.aiter_lines = _lines
 
-    @asynccontextmanager
-    async def stream(*args, **kwargs):
-        yield response
+    response.aclose = AsyncMock()
+
+    async def send(*args, **kwargs):
+        return response
 
     client = MagicMock()
-    client.stream.side_effect = stream
+    client.build_request = MagicMock(return_value=MagicMock())
+    client.send = AsyncMock(side_effect=send)
     return client
 
 
@@ -249,7 +259,7 @@ async def test_anthropic_direct_reservation_covers_thinking_output(monkeypatch, 
             ]
         )
         _ = [event async for event in provider.stream_complete(messages, **kwargs)]
-        payload = provider.client.stream.call_args.kwargs["json"]
+        payload = provider.client.build_request.call_args.kwargs["json"]
     else:
         await provider.complete(messages, **kwargs)
         payload = provider.client.post.await_args.kwargs["json"]
@@ -262,9 +272,12 @@ async def test_agent_reservation_covers_anthropic_default_thinking(monkeypatch):
     provider = _complete_provider(AnthropicProvider)
     provider._default_effort = "high"
     monkeypatch.setattr(config, "max_tokens", 123)
+    from machina.core.llm_calls import LLMCaller
+
     agent = BaseReActAgent.__new__(BaseReActAgent)
     agent.provider = provider
     agent.agent_id = "test"
+    agent.llm_calls = LLMCaller(provider, agent.agent_id)
     reserve = AsyncMock(return_value=None)
     monkeypatch.setattr(usage_store, "reserve", reserve)
     await agent._call_llm_with_retry([{"role": "user", "content": "hello"}], [], uuid.uuid4())
