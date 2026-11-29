@@ -393,7 +393,7 @@ async def test_cancellation_finalize_links_artifact_handle(monkeypatch):
         "call_id": "1",
     }
     pending: list = []
-    await agent._record_tool_action_joined(item, uuid.uuid4(), pending, [])
+    await agent._record_tool_action(item, uuid.uuid4(), pending, [])
     assert store.store_calls, "finalization must retain the oversized original first"
     payload = pending[0]["payload"]
     assert payload["artifact_handle"] == "hand-cancel"
@@ -567,7 +567,7 @@ async def test_tool_call_chunk_token_count_uses_tiktoken_basis():
         "elapsed_ms": 1,
     }
     pending: list = []
-    await agent._record_tool_action_joined(item, uuid.uuid4(), pending, [])
+    await agent._record_tool_action(item, uuid.uuid4(), pending, [])
     assert pending, "tool_call chunk was not appended to the pending list"
     assert pending[0]["token_count"] == get_token_count(result_str), (
         f"expected tiktoken basis {get_token_count(result_str)}, got {pending[0]['token_count']} "

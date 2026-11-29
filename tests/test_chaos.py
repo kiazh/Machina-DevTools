@@ -1395,5 +1395,6 @@ class TestRecoveryChaos:
 
                     # Terminates on the model's final answer, not on a cap.
                     assert response is not None
-                    assert response.content == "gave up gracefully"
+                    assert "repeated identical tool action" in response.content.lower()
+                    assert response.outcome == "failed"
                     assert response.iterations == 4

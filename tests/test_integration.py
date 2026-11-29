@@ -538,7 +538,10 @@ class TestAgentWithMockedDB:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -874,11 +877,15 @@ class TestProviderHTTPIntegration:
                 yield "data: [DONE]"
 
             mock_response.aiter_lines = mock_aiter_lines
+            mock_response.aclose = AsyncMock()
 
-            with patch.object(provider.client, "stream") as mock_stream:
-                mock_stream.return_value.__aenter__ = AsyncMock(return_value=mock_response)
-                mock_stream.return_value.__aexit__ = AsyncMock(return_value=False)
+            async def _send(*args, **kwargs):
+                return mock_response
 
+            with (
+                patch.object(provider.client, "build_request", return_value=MagicMock()),
+                patch.object(provider.client, "send", new=AsyncMock(side_effect=_send)),
+            ):
                 events = []
                 async for event in provider.stream_complete(
                     messages=[{"role": "user", "content": "hello"}],

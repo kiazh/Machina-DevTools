@@ -229,7 +229,13 @@ class TestProviderMidStreamFailure:
             async def __aexit__(self, *args):
                 pass
 
-        provider.client.stream = MagicMock(return_value=MockStreamContext())
+        mock_response.aclose = AsyncMock()
+
+        async def _send(*args, **kwargs):
+            return mock_response
+
+        provider.client.build_request = MagicMock(return_value=MagicMock())
+        provider.client.send = AsyncMock(side_effect=_send)
         return provider
 
     async def test_mid_stream_failure_preserves_partial_content(self):

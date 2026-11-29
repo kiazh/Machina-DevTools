@@ -267,25 +267,25 @@ async def test_run_and_run_stream_produce_identical_stop_payloads_and_state():
         stream=True
     )
 
-    # Identical spend: K+1 batches (first identical round is new coverage),
-    # then exactly one truthful state write per loop — never another LLM call.
-    assert run_calls == stream_calls == STAGNATION_ROUNDS_K + 1
+    # Identical spend: K completed batches (the repetition stop fires before
+    # another model call), then exactly one truthful state write per loop.
+    assert run_calls == stream_calls == STAGNATION_ROUNDS_K
     assert run_state_calls == stream_state_calls == 1
 
     # Identical typed payloads (dataclass equality covers every field).
     assert run_resp == stream_resp
     assert run_resp.outcome == "failed"
     assert run_resp.iterations == STAGNATION_ROUNDS_K + 1
-    assert "recorded as session state" in run_resp.content
+    assert "turn stopped to prevent a loop" in run_resp.content
     assert "max iterations" not in run_resp.content.lower()
 
     # Identical durable state writes (the FM8-honest payload shape).
     assert run_state == stream_state
     fields = run_state["stagnation_stop"]
-    assert fields["tool_calls"] == STAGNATION_ROUNDS_K + 1
-    assert fields["evidence"]["session_recall"] == STAGNATION_ROUNDS_K + 1
+    assert fields["tool_calls"] == STAGNATION_ROUNDS_K
+    assert fields["evidence"]["session_recall"] == STAGNATION_ROUNDS_K
     assert fields["stop_text"] == run_resp.content
-    assert "stagnant" in fields["reason"].lower()
+    assert "repeated identical tool action" in fields["reason"].lower()
 
 
 # ─── source-level: the duplicated blocks are gone ────────────────────────────
@@ -317,10 +317,17 @@ def test_both_loops_call_the_shared_batch_tail_helpers():
     # 2.0 collapsed the duplicated loops into one shared generator. The batch
     # tail helpers must stay in that generator, and both public entry points
     # must delegate to it.
-    src = inspect.getsource(agent_mod._react_loop)
+    from machina.core import turn_flow
+
+    src = inspect.getsource(turn_flow)
     assert "collect_pauses(" in src
     assert "stagnation_step(" in src
     assert "stopped_response(" in src
+    from machina.core import react_phases
+
+    loop_src = inspect.getsource(agent_mod._react_loop)
+    assert "run_tool_step(" in loop_src
+    assert "finish_tool_batch(" in inspect.getsource(react_phases)
 
     for entry in (agent_mod.ReActAgent.run, agent_mod.ReActAgent.run_stream):
         assert "_react_loop(" in inspect.getsource(entry)
