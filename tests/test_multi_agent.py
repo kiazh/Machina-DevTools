@@ -42,10 +42,14 @@ def test_builtin_agents_have_prompts_and_tool_scopes():
 def test_agent_tool_allowlist_filters_definitions():
     import machina.tools  # noqa: F401 — ensure tools are registered
 
+    from machina.core.tool_batch import ToolBatchExecutor
+
     unrestricted = ReActAgent.__new__(ReActAgent)
+    unrestricted.tool_batch = ToolBatchExecutor(unrestricted)
     unrestricted.allowed_tools = None
     unrestricted.delegated = False
     restricted = ReActAgent.__new__(ReActAgent)
+    restricted.tool_batch = ToolBatchExecutor(restricted)
     restricted.allowed_tools = ["read_file", "web_search"]
     restricted.delegated = False
 
@@ -57,8 +61,10 @@ def test_agent_tool_allowlist_filters_definitions():
 
 def test_delegated_agents_cannot_delegate_or_inspect_parent_workers():
     import machina.tools  # noqa: F401 — registers delegation tools
+    from machina.core.tool_batch import ToolBatchExecutor
 
     child = ReActAgent.__new__(ReActAgent)
+    child.tool_batch = ToolBatchExecutor(child)
     child.agent_id = "researcher"
     child.delegated = True
     child.allowed_tools = None

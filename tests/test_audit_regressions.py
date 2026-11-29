@@ -28,9 +28,12 @@ async def test_tool_allowlist_is_enforced_at_execution_and_ollama_arguments_work
     execute = AsyncMock(return_value="read")
     monkeypatch.setattr(registry, "execute", execute)
     monkeypatch.setattr(context_manager, "add_chunk", AsyncMock())
+    from machina.core.tool_results import ToolResultRecorder
+
     agent = BaseReActAgent.__new__(BaseReActAgent)
     agent.allowed_tools = ["read_file"]
     agent.agent_id = "researcher"
+    agent.tool_results = ToolResultRecorder(agent)
     response = LLMResponse(
         content="",
         model="test",
@@ -66,8 +69,11 @@ async def test_stream_does_not_retry_after_a_visible_delta():
             yield StreamEvent(type="text", content="partial")
             raise RuntimeError("stream interrupted")
 
+    from machina.core.llm_calls import LLMCaller
+
     agent = BaseReActAgent.__new__(BaseReActAgent)
     agent.provider = Provider()
+    agent.llm_calls = LLMCaller(agent.provider, "test")
     received = []
     with pytest.raises(RuntimeError, match="interrupted"):
         async for event in agent._stream_llm_with_retry([], []):

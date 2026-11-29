@@ -235,10 +235,13 @@ async def test_real_tool_loop_writes_and_reads_without_approval(workspace, monke
     from machina.core.models import LLMResponse
     from machina.permissions.broker import set_approval_handler
 
+    from machina.core.tool_results import ToolResultRecorder
+
     class Agent(BaseReActAgent):
         def __init__(self):
             self.agent_id = "risk-test"
             self.allowed_tools = None
+            self.tool_results = ToolResultRecorder(self)
 
     async def no_db(*args, **kwargs):
         return None
