@@ -80,6 +80,7 @@ def test_providers_tuple_lists_every_family():
         "deepseek",
         "xai",
         "opencode",
+        "opencode-go",
         "kimi",
         "chatgpt",
         "copilot",
@@ -124,6 +125,11 @@ def test_direct_specs_have_accurate_base_urls_and_keys():
             "https://opencode.ai/inference/v1",
             "OPENCODE_API_KEY",
             "big-pickle",
+        ),
+        "opencode-go": (
+            "https://opencode.ai/inference/go/v1",
+            "OPENCODE_GO_TOKEN",
+            "deepseek-v4.1-flash",
         ),
         "kimi": (
             # Kimi Code (overseas); key created in the Kimi Code Console.
@@ -233,6 +239,16 @@ def test_get_provider_builds_every_family(monkeypatch):
 
     # The Hermes arm launches the user's local proxy; keep the registry walk
     # hermetic and assert the dynamic endpoint comes from the detected proxy.
+    from machina.security import opencode_go_auth
+
+    monkeypatch.setattr(
+        opencode_go_auth,
+        "resolve_tokens",
+        lambda **_kwargs: {
+            "access_token": "test-opencode-go-token",
+            "org_id": "test-org",
+        },
+    )
     hermes_spec = PROVIDER_SPECS["hermes"]
     monkeypatch.setattr(hermes_proxy, "start", lambda **_kwargs: (True, "ready"))
     monkeypatch.setattr(hermes_proxy, "base_url", lambda: hermes_spec.base_url)
@@ -444,6 +460,9 @@ class _MockStreamResponse:
         for line in self._lines:
             yield line
 
+    async def aclose(self):
+        return None
+
 
 class _MockStreamContext:
     def __init__(self, lines):
@@ -469,11 +488,18 @@ def _make_direct_stream(provider_name, lines):
     captured = {}
     provider.client = MagicMock()
 
-    def _stream(method, url, json=None, **kwargs):
-        captured["json"] = json
-        return _MockStreamContext(lines)
+    response = _MockStreamResponse(lines)
 
-    provider.client.stream = MagicMock(side_effect=_stream)
+    def _build(method, url, json=None, **kwargs):
+        captured["json"] = json
+        return MagicMock()
+
+    async def _send(*args, **kwargs):
+        return response
+
+    provider.client.build_request = MagicMock(side_effect=_build)
+    provider.client.send = AsyncMock(side_effect=_send)
+    provider.client.stream = MagicMock(return_value=_MockStreamContext(lines))
     return provider, captured
 
 

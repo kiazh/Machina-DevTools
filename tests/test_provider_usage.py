@@ -227,6 +227,13 @@ async def test_openrouter_stream_complete_calls_usage_store_when_session_id_prov
         async def __aexit__(self, *args):
             pass
 
+    mock_response.aclose = AsyncMock()
+    provider.client.build_request = MagicMock(return_value=MagicMock())
+
+    async def _send(*args, **kwargs):
+        return mock_response
+
+    provider.client.send = AsyncMock(side_effect=_send)
     provider.client.stream = MagicMock(return_value=MockStreamContext())
 
     reserve = AsyncMock(return_value=uuid.uuid4())
@@ -248,7 +255,7 @@ async def test_openrouter_stream_complete_calls_usage_store_when_session_id_prov
     reserve.assert_awaited_once()
     # F32: free-tier stream reserves the 1024 output cap actually sent.
     assert reserve.call_args.args[-1] == 1024
-    assert provider.client.stream.call_args.kwargs["json"]["max_tokens"] == 1024
+    assert provider.client.build_request.call_args.kwargs["json"]["max_tokens"] == 1024
     finish.assert_awaited_once()
     assert len(events) == 3  # 2 text + 1 done
     assert events[-1].type == "done"
@@ -283,6 +290,13 @@ async def test_openrouter_stream_complete_skips_usage_store_when_no_session_id(m
         async def __aexit__(self, *args):
             pass
 
+    mock_response.aclose = AsyncMock()
+    provider.client.build_request = MagicMock(return_value=MagicMock())
+
+    async def _send(*args, **kwargs):
+        return mock_response
+
+    provider.client.send = AsyncMock(side_effect=_send)
     provider.client.stream = MagicMock(return_value=MockStreamContext())
 
     reserve = AsyncMock(return_value=uuid.uuid4())
@@ -300,4 +314,4 @@ async def test_openrouter_stream_complete_skips_usage_store_when_no_session_id(m
     finish.assert_not_awaited()
     assert len(events) == 2  # 1 text + 1 done
     # Paid streams keep the requested maximum (no free-tier clamp).
-    assert provider.client.stream.call_args.kwargs["json"]["max_tokens"] == 4096
+    assert provider.client.build_request.call_args.kwargs["json"]["max_tokens"] == 4096

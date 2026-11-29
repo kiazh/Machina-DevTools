@@ -335,6 +335,13 @@ async def test_stream_generator_close_settles_reservation_failed_once(monkeypatc
         async def __aexit__(self, *args):
             return False
 
+    response.aclose = AsyncMock()
+    provider.client.build_request = MagicMock(return_value=MagicMock())
+
+    async def _send(*args, **kwargs):
+        return response
+
+    provider.client.send = AsyncMock(side_effect=_send)
     provider.client.stream = MagicMock(return_value=_Ctx())
 
     reserve = AsyncMock(return_value=uuid.uuid4())

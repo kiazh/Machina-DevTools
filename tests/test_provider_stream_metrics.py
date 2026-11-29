@@ -49,6 +49,13 @@ async def test_openrouter_stream_records_success_metrics(monkeypatch):
         yield "data: [DONE]"
 
     response.aiter_lines = lines
+    response.aclose = AsyncMock()
+    provider.client.build_request = MagicMock(return_value=MagicMock())
+
+    async def _send(*args, **kwargs):
+        return response
+
+    provider.client.send = AsyncMock(side_effect=_send)
     provider.client.stream = MagicMock(return_value=_Ctx(response))
     recorded: list[dict] = []
     def _record(*args, **kwargs):
@@ -76,6 +83,13 @@ async def test_openrouter_stream_records_error_metrics(monkeypatch):
         yield 'data: {"error": {"message": "boom"}}'
 
     response.aiter_lines = lines
+    response.aclose = AsyncMock()
+    provider.client.build_request = MagicMock(return_value=MagicMock())
+
+    async def _send(*args, **kwargs):
+        return response
+
+    provider.client.send = AsyncMock(side_effect=_send)
     provider.client.stream = MagicMock(return_value=_Ctx(response))
     recorded: list[dict] = []
     def _record(*args, **kwargs):

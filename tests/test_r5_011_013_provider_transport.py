@@ -178,6 +178,9 @@ class _MockStreamResponse:
         for line in self._body.decode().splitlines():
             yield line
 
+    async def aclose(self):
+        return None
+
 
 class _MockStreamContext:
     def __init__(self, body: bytes):
@@ -191,7 +194,14 @@ class _MockStreamContext:
 
 
 def _streaming_client(body: bytes) -> MagicMock:
+    response = _MockStreamResponse(body)
     client = MagicMock()
+    client.build_request = MagicMock(return_value=MagicMock())
+
+    async def _send(*args, **kwargs):
+        return response
+
+    client.send = AsyncMock(side_effect=_send)
     client.stream = MagicMock(return_value=_MockStreamContext(body))
     return client
 
