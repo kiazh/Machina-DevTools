@@ -35,7 +35,8 @@ async def test_factory_wires_provider_into_memory_consolidator(monkeypatch):
     agent = await agent_factory.build_agent_for_session(session)
 
     assert agent.memory_consolidator is not None
-    assert agent.memory_consolidator.llm is stub
+    assert agent.memory_consolidator.owns_extraction_provider
+    assert agent.memory_consolidator._provider_factory() is stub
     assert agent.memory_retriever is not None
 
 

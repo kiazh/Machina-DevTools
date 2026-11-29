@@ -31,12 +31,16 @@ from tests.support.schema import isolated_schema
 
 
 def _agent(consolidator):
-    from machina.core.agent import BaseReActAgent
+    from machina.core.post_turn import PostTurn
 
-    agent = BaseReActAgent.__new__(BaseReActAgent)
-    agent.agent_id = "harness"
-    agent.memory_consolidator = consolidator
-    return agent
+    return PostTurn(
+        agent_id="harness",
+        consolidator=consolidator,
+        provider=object(),
+        delegated=False,
+        consolidation_tasks=set(),
+        learning_tasks=set(),
+    )
 
 
 def _plain_consolidator():
@@ -118,7 +122,7 @@ async def test_stale_worker_cannot_regress_durable_cursor(cursor_env):
         ids = await _seed_chunks(database, session_id, 6)
 
         # Prime the oldest page -> durable cursor = ids[1].
-        await _agent(_plain_consolidator())._consolidate_memories(session_id)
+        await _agent(_plain_consolidator()).consolidate(session_id)
         primed = await _read_cursor(database, session_id)
         assert primed is not None and primed["id"] == str(ids[1])
 
@@ -137,16 +141,16 @@ async def test_stale_worker_cannot_regress_durable_cursor(cursor_env):
 
         gate = asyncio.Event()
         reached = asyncio.Event()
-        stale = asyncio.create_task(_agent(_Gated(gate, reached))._consolidate_memories(session_id))
+        stale = asyncio.create_task(_agent(_Gated(gate, reached)).consolidate(session_id))
         await asyncio.wait_for(reached.wait(), 10)
         # Confirm the stale worker actually observed the pre-advance cursor.
         observed = await _read_cursor(database, session_id)
         assert observed["id"] == str(ids[1]), "stale worker must read before advancing"
 
         # Two healthy workers advance the durable cursor ids[1] -> ids[3] -> ids[5].
-        await _agent(_plain_consolidator())._consolidate_memories(session_id)
+        await _agent(_plain_consolidator()).consolidate(session_id)
         mid = await _read_cursor(database, session_id)
-        await _agent(_plain_consolidator())._consolidate_memories(session_id)
+        await _agent(_plain_consolidator()).consolidate(session_id)
         advanced = await _read_cursor(database, session_id)
         assert mid["id"] == str(ids[3])
         assert advanced["id"] == str(ids[5])
@@ -260,8 +264,8 @@ async def test_same_created_at_batch_straddling_page_is_not_skipped(cursor_env):
         )
 
     agent = _agent(_plain_consolidator())
-    await agent._consolidate_memories(session_id)  # page 1 -> e0, e1
-    await agent._consolidate_memories(session_id)  # page 2 must reach e2, e3
+    await agent.consolidate(session_id)  # page 1 -> e0, e1
+    await agent.consolidate(session_id)  # page 2 must reach e2, e3
 
     final = await _read_cursor(database, session_id)
     assert final is not None
@@ -297,7 +301,7 @@ async def test_null_ordinal_checkpoint_does_not_replay_compacted_summary(cursor_
         )
     agent = _agent(_plain_consolidator())
     for _ in range(4):
-        await agent._consolidate_memories(sid)
+        await agent.consolidate(sid)
     cursor = await _read_cursor(database, sid)
     assert cursor["id"] == str(uuid.UUID(int=2))
     assert cursor["seq"] == NULL_EVENT_SEQ_ASC

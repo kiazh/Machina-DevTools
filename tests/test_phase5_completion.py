@@ -102,7 +102,8 @@ async def test_delegation_passes_parent_context_and_records_result(monkeypatch):
     assert result.status == "complete"
     assert seen[0][0] == child_id
     assert "Review code" in seen[0][1]
-    assert "Goal: Ship phase 5" in seen[0][1]
+    assert "## Parent Goal" in seen[0][1]
+    assert "Ship phase 5" in seen[0][1]
     assert "Check module A" in seen[0][1]
     assert add_chunk.await_args.kwargs["session_id"] == parent_id
     assert add_chunk.await_args.kwargs["chunk_type"] == "result"
@@ -173,7 +174,10 @@ async def test_agent_tool_execution_sets_and_resets_session_context(monkeypatch,
 
     monkeypatch.setattr(agent_module.registry, "execute", execute)
     monkeypatch.setattr(agent_module.context_manager, "add_chunk", AsyncMock())
+    from machina.core.tool_results import ToolResultRecorder
+
     agent = ReActAgent.__new__(ReActAgent)
+    agent.tool_results = ToolResultRecorder(agent)
     agent.allowed_tools = None
     agent.agent_id = "harness"
     response = LLMResponse(

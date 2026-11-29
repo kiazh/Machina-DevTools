@@ -268,8 +268,11 @@ class TestSharedToolExecutionHelper:
     def test_run_stream_delegates_to_helper(self):
         from machina.core import agent as agent_mod
 
-        # 2.0 owns the single loop in _react_loop; both entry points delegate.
-        src = inspect.getsource(agent_mod._react_loop)
+        # 2.0 owns the single loop in _react_loop; the tool tail lives in
+        # react_phases and both entry points delegate to the loop.
+        from machina.core import react_phases
+
+        src = inspect.getsource(react_phases)
         assert "_execute_tool_calls_stream" in src
         for entry in (agent_mod.ReActAgent.run, agent_mod.ReActAgent.run_stream):
             assert "_react_loop(" in inspect.getsource(entry)
@@ -282,9 +285,9 @@ class TestSharedToolExecutionHelper:
         assert "registry.execute(" not in src, "the loop must not inline tool execution"
 
     def test_helper_contains_registry_execute(self):
-        from machina.core import agent as agent_mod
+        from machina.core import tool_batch
 
-        src = inspect.getsource(agent_mod.BaseReActAgent._execute_tool_calls_stream)
+        src = inspect.getsource(tool_batch)
         assert "registry.execute(" in src
 
     def test_both_paths_share_helpers(self):

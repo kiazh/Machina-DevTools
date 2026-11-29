@@ -28,8 +28,21 @@ EXPECTED_ROUTES = frozenset(
         ("/api/v1/approvals", ("GET",)),
         ("/api/v1/approvals/{request_id}/resolve", ("POST",)),
         ("/api/v1/approvals/{request_id}/resume", ("POST",)),
+        ("/api/v1/devices", ("GET",)),
+        ("/api/v1/devices/pair", ("POST",)),
+        ("/api/v1/devices/pairing-codes", ("POST",)),
+        ("/api/v1/devices/{device_id}", ("DELETE",)),
         ("/api/v1/documents", ("POST",)),
         ("/api/v1/documents/search", ("GET",)),
+        ("/api/v1/mobile/approvals", ("GET",)),
+        ("/api/v1/mobile/approvals/{request_id}/resolve", ("POST",)),
+        ("/api/v1/mobile/approvals/{request_id}/resume", ("POST",)),
+        ("/api/v1/mobile/resident/prompt", ("POST",)),
+        ("/api/v1/mobile/resident/status", ("GET",)),
+        ("/api/v1/mobile/sessions", ("GET",)),
+        ("/api/v1/mobile/sessions/{session_id}/events", ("GET",)),
+        ("/api/v1/mobile/sessions/{session_id}/history", ("GET",)),
+        ("/api/v1/mobile/sessions/{session_id}/turns", ("POST",)),
         ("/api/v1/jobs/{job_id}", ("DELETE",)),
         ("/api/v1/memory", ("POST",)),
         ("/api/v1/memory/search", ("GET",)),
@@ -105,7 +118,12 @@ class TestApiRouteTable:
         would report a false missing-auth failure.
         """
         app = create_app()
-        public = {"/health", "/ready", "/.well-known/agent-card.json"}
+        public = {
+            "/health",
+            "/ready",
+            "/.well-known/agent-card.json",
+            "/api/v1/devices/pair",
+        }
         for route in app.routes:
             if not isinstance(route, APIRoute):
                 continue
@@ -116,9 +134,16 @@ class TestApiRouteTable:
                 getattr(dependency.call, "__name__", "")
                 for dependency in route.dependant.dependencies
             }
-            assert route.dependencies or names & {"require_api_key", "require_principal"}, (
-                f"{route.path} lost its auth dependency"
+            auth_owned = any(
+                getattr(dependency.call, "__module__", "")
+                in {"machina.api.auth", "machina.api.device_tokens"}
+                for dependency in route.dependant.dependencies
             )
+            assert (
+                route.dependencies
+                or auth_owned
+                or names & {"require_api_key", "require_principal"}
+            ), f"{route.path} lost its auth dependency"
 
     def test_rate_limit_middleware_still_applied(self):
         from machina.api.rate_limit import RateLimitMiddleware

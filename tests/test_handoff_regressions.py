@@ -554,10 +554,13 @@ async def test_agent_binds_scope_for_rag_tools(monkeypatch):
 
     monkeypatch.setattr(agents_mod, "db", FakeDb())
 
+    from machina.core.tool_results import ToolResultRecorder
+
     class _A(BaseReActAgent):
         def __init__(self):
             self.agent_id = "harness"
             self.allowed_tools = None
+            self.tool_results = ToolResultRecorder(self)
 
     # Without scope bound, the probe's own gate refuses to run.
     with pytest.raises(Exception, match="active agent session"):

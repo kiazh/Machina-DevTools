@@ -223,12 +223,12 @@ def test_agent_prepare_context_awaits_prepare_turn_once_before_prompt():
     """
     import inspect
 
-    from machina.core.agent import BaseReActAgent
+    from machina.core.context_prompt import build_system_prompt_for_turn
 
-    source = inspect.getsource(BaseReActAgent._prepare_context)
+    source = inspect.getsource(build_system_prompt_for_turn)
     marker = "await query_expansion.prepare_turn(user_message)"
     assert source.count(marker) == 1
-    assert source.index(marker) < source.index("system_prompt = build_system_prompt(")
+    assert source.index(marker) < source.index("build_system_prompt(")
 
 
 def test_exact_name_match_dominates_with_expansion_and_is_deterministic():

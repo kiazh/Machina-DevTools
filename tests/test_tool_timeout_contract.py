@@ -108,7 +108,9 @@ class _ToolBudgetRecorder:
                 code.co_qualname == "ToolRegistry.execute"
                 or (
                     code.co_name == "execute"
-                    and str(code.co_filename).endswith("machina/core/agent.py")
+                    and str(code.co_filename).endswith(
+                        ("machina/core/agent.py", "machina/core/tool_batch.py")
+                    )
                 )
             ):
                 self.seen.append(timeout)
@@ -128,6 +130,7 @@ async def timeout_env(db_pool, tmp_path, monkeypatch):
     monkeypatch.setattr("machina.core.context.db", db_pool)
     monkeypatch.setattr("machina.core.scheduler.db", db_pool)
     monkeypatch.setattr("machina.core.usage.db", db_pool)
+    monkeypatch.setattr("machina.resident.store.db", db_pool)
     monkeypatch.setenv("MACHINA_API_KEY", "r4-019-token")
     from machina.core.config import config
 
@@ -242,9 +245,9 @@ async def test_default_path_is_unchanged(timeout_env):
 async def test_boundary_values_map_to_the_requested_budget(timeout_env, monkeypatch, requested):
     """(d) 59/60/90/300: the loop budget equals the request (cap 300)."""
     recorder = _ToolBudgetRecorder(compress_at=1.0, compress_to=0.5)
-    monkeypatch.setattr("machina.core.agent.asyncio.wait_for", recorder.install())
+    monkeypatch.setattr("machina.core.tool_batch.asyncio.wait_for", recorder.install())
     sid = await _full_mode_session(timeout_env)
-    provider = _TerminalCallingProvider(command="sleep 30", timeout=requested)
+    provider = _TerminalCallingProvider(command="sleep 600", timeout=requested)
     _use_provider(timeout_env, provider)
 
     _body, frames = await _prompt_frames(timeout_env, sid)
@@ -261,9 +264,9 @@ async def test_out_of_schema_requests_keep_the_handlers_typed_error(
 ):
     """Requested values outside 1..300 fail the handler, never a silent cap/kill."""
     recorder = _ToolBudgetRecorder(compress_at=1.0, compress_to=0.5)
-    monkeypatch.setattr("machina.core.agent.asyncio.wait_for", recorder.install())
+    monkeypatch.setattr("machina.core.tool_batch.asyncio.wait_for", recorder.install())
     sid = await _full_mode_session(timeout_env)
-    provider = _TerminalCallingProvider(command="sleep 30", timeout=requested)
+    provider = _TerminalCallingProvider(command="sleep 600", timeout=requested)
     _use_provider(timeout_env, provider)
 
     _body, frames = await _prompt_frames(timeout_env, sid)

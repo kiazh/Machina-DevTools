@@ -85,8 +85,13 @@ class TestMovedBehaviorParity:
                 append(messages, old_response, tc_old, "y" * 2000)
                 append(messages, new_response, tc_new, "z" * 2000)
             else:
-                append(None, messages, old_response, tc_old, "y" * 2000)
-                append(None, messages, new_response, tc_new, "z" * 2000)
+                from types import SimpleNamespace
+
+                from machina.core.tool_results import ToolResultRecorder
+
+                stub = SimpleNamespace(tool_results=ToolResultRecorder(None))
+                append(stub, messages, old_response, tc_old, "y" * 2000)
+                append(stub, messages, new_response, tc_new, "z" * 2000)
             BaseReActAgent._condense_history(messages)
             tool_msgs = [m for m in messages if m.get("role") == "tool"]
             assert len(tool_msgs) == 2
@@ -97,9 +102,14 @@ class TestMovedBehaviorParity:
         tc1 = {"id": "a", "function": {"name": "t", "arguments": "{}"}}
         tc2 = {"id": "b", "function": {"name": "t", "arguments": "{}"}}
         response = type("R", (), {"content": "think", "tool_calls": [tc1, tc2]})()
+        from types import SimpleNamespace
+
+        from machina.core.tool_results import ToolResultRecorder
+
+        stub = SimpleNamespace(tool_results=ToolResultRecorder(None))
         via_agent: list = []
-        agent_mod.BaseReActAgent._append_tool_messages(None, via_agent, response, tc1, "r1")
-        agent_mod.BaseReActAgent._append_tool_messages(None, via_agent, response, tc2, "r2")
+        agent_mod.BaseReActAgent._append_tool_messages(stub, via_agent, response, tc1, "r1")
+        agent_mod.BaseReActAgent._append_tool_messages(stub, via_agent, response, tc2, "r2")
         via_prompt: list = []
         prompt_mod.append_tool_messages(via_prompt, response, tc1, "r1")
         prompt_mod.append_tool_messages(via_prompt, response, tc2, "r2")
@@ -188,5 +198,7 @@ class TestLoopBoundsUntouched:
         assert "_execute_tool_calls" in base_src
         assert "_execute_tool_calls_stream" in base_src
         assert "_prepare_context" in base_src
-        helper_src = inspect.getsource(BaseReActAgent._execute_tool_calls_stream)
+        from machina.core import tool_batch
+
+        helper_src = inspect.getsource(tool_batch)
         assert "registry.execute(" in helper_src

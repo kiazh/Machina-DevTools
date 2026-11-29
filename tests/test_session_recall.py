@@ -156,12 +156,15 @@ async def test_agent_recall_tools_derive_scope_from_active_session(db_pool, monk
     own = await db_pool.fetchval(
         "INSERT INTO sessions (agent_id, title) VALUES ($1, 'Own') RETURNING id", agent
     )
+    past = await db_pool.fetchval(
+        "INSERT INTO sessions (agent_id, title) VALUES ($1, 'Past') RETURNING id", agent
+    )
     other = await db_pool.fetchval(
         "INSERT INTO sessions (agent_id, title) VALUES ($1, 'Other') RETURNING id", other_agent
     )
     try:
         own_chunk = await ContextManager().add_chunk(
-            own, agent, "user_message", {"content": f"{tag} my text"}
+            past, agent, "user_message", {"content": f"{tag} my text"}
         )
         other_chunk = await ContextManager().add_chunk(
             other, other_agent, "user_message", {"content": f"{tag} secret"}
@@ -174,7 +177,7 @@ async def test_agent_recall_tools_derive_scope_from_active_session(db_pool, monk
             assert str(other_chunk.id) not in discovered
             assert "secret" not in discovered
             window = await registry.execute(
-                "session_recall_window", session_id=str(own), chunk_id=str(own_chunk.id)
+                "session_recall_window", session_id=str(past), chunk_id=str(own_chunk.id)
             )
             assert "my text" in window
             hidden = await registry.execute(
@@ -191,7 +194,9 @@ async def test_agent_recall_tools_derive_scope_from_active_session(db_pool, monk
             current_agent_id.reset(agent_token)
             current_session_id.reset(token)
     finally:
-        await db_pool.execute("DELETE FROM sessions WHERE id = ANY($1::uuid[])", [own, other])
+        await db_pool.execute(
+            "DELETE FROM sessions WHERE id = ANY($1::uuid[])", [own, past, other]
+        )
 
 
 async def test_archived_recall_survives_a_new_process(db_pool, monkeypatch):
