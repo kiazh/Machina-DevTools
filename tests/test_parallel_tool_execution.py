@@ -15,7 +15,9 @@ import uuid
 
 import pytest
 
-from machina.core.agent import _MAX_PARALLEL_TOOLS, BaseReActAgent
+from machina.core.agent import BaseReActAgent
+from machina.core.tool_batch import _MAX_PARALLEL_TOOLS
+from machina.core.tool_results import ToolResultRecorder
 from machina.core.models import LLMResponse
 from machina.tools.base import registry
 
@@ -34,6 +36,7 @@ class _StubAgent(BaseReActAgent):
     def __init__(self) -> None:  # noqa: D107 - test double
         self.agent_id = "test-agent"
         self.allowed_tools = None
+        self.tool_results = ToolResultRecorder(self)
 
 
 @pytest.fixture(autouse=True)

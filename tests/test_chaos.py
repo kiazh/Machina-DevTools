@@ -398,7 +398,7 @@ class TestToolChaos:
                     # Pin a short per-tool timeout so this test exercises the
                     # timeout *mechanism* deterministically, independent of the
                     # production default (which is sized for slow network tools).
-                    with patch.dict("machina.core.agent._TOOL_TIMEOUTS", {"slow_tool": 0.5}):
+                    with patch.dict("machina.core.tool_batch._TOOL_TIMEOUTS", {"slow_tool": 0.5}):
                         agent = ReActAgent(provider=provider)
 
                         # Agent should have its own timeout mechanism for tool execution

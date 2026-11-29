@@ -135,7 +135,7 @@ def test_gateway_has_no_dead_turn_locks():
 
 
 def test_learn_directory_has_an_explicit_timeout():
-    from machina.core.agent import _TOOL_TIMEOUTS
+    from machina.core.tool_batch import _TOOL_TIMEOUTS
 
     assert _TOOL_TIMEOUTS["learn_directory"] == 120.0
 

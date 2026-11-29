@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from machina.core.agent import _ensure_tool_call_id
+from machina.core.prompt import _ensure_tool_call_id
 
 
 def test_missing_tool_call_ids_are_persisted_and_unique():

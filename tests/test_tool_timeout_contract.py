@@ -32,7 +32,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from machina.api import app as api
-from machina.core.agent import _TOOL_TIMEOUTS
+from machina.core.tool_batch import _TOOL_TIMEOUTS
 from machina.core.models import LLMResponse, StreamEvent
 from machina.core.provider import LLMProvider
 
