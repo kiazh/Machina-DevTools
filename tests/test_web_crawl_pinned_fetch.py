@@ -41,7 +41,7 @@ def forbid_proxy_and_stage_rebinding(monkeypatch):
 
 
 async def test_crawl_connects_only_to_public_same_host_pages(monkeypatch):
-    pages = [ROOT, SECOND]
+    pages = [ROOT, ROOT, SECOND]
 
     def responder():
         return _ok(pages.pop(0))
@@ -49,7 +49,7 @@ async def test_crawl_connects_only_to_public_same_host_pages(monkeypatch):
     connected = _fake_pinned_transport(monkeypatch, {"example.com": (["93.184.216.34"], responder)})
     outcome = await crawl_module.web_crawl("https://example.com/", max_pages=5, max_depth=1)
 
-    assert connected == ["93.184.216.34", "93.184.216.34"]
+    assert connected == ["93.184.216.34", "93.184.216.34", "93.184.216.34"]
     assert "Root page." in outcome and "Second page." in outcome
     assert "internal.test" not in outcome, "cross-host links are not followed"
 

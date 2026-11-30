@@ -40,12 +40,17 @@ async def test_crawl_bfs_same_host_and_depth_bounds(monkeypatch, stubs):
         "https://example.com/second": _page(links=("/third",), body="Second page."),
         "https://example.com/third": _page(body="Third page."),
     }
-    fetch = AsyncMock(side_effect=lambda url, **kw: pages[url])
+    def fetch(url, **kw):
+        if "robots.txt" in url:
+            return "User-agent: *\nAllow: /"
+        return pages[url]
+
+    fetch = AsyncMock(side_effect=fetch)
     monkeypatch.setattr(crawl_module, "fetch_page_html", fetch)
 
     response = await crawl_module.web_crawl("https://example.com/", max_pages=5, max_depth=1)
 
-    fetched = [call.args[0] for call in fetch.await_args_list]
+    fetched = [call.args[0] for call in fetch.await_args_list if "robots.txt" not in call.args[0]]
     assert fetched == ["https://example.com/", "https://example.com/second"]
     assert "https://other.test/away" not in fetched, "cross-host links are not followed"
     assert "https://example.com/third" not in fetched, "depth bound stops at links+1"
@@ -59,12 +64,19 @@ async def test_crawl_bfs_same_host_and_depth_bounds(monkeypatch, stubs):
 async def test_crawl_max_pages_bounds_fetches(monkeypatch, stubs):
     _, _ = stubs
     root = _page(links=tuple(f"/p{i}" for i in range(1, 8)))
-    fetch = AsyncMock(side_effect=lambda url, **kw: root if url.endswith("/") else _page())
+
+    def fetch(url, **kw):
+        if "robots.txt" in url:
+            return "User-agent: *\nAllow: /"
+        return root if url.endswith("/") else _page()
+
+    fetch = AsyncMock(side_effect=fetch)
     monkeypatch.setattr(crawl_module, "fetch_page_html", fetch)
 
     response = await crawl_module.web_crawl("https://example.com/", max_pages=3, max_depth=2)
 
-    assert fetch.await_count == 3
+    content_fetches = [call for call in fetch.await_args_list if "robots.txt" not in call.args[0]]
+    assert len(content_fetches) == 3
     assert "Stopped early" in response, "truncation by bounds is reported, never silent"
 
 
