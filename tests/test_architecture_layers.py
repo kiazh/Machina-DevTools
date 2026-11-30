@@ -161,7 +161,10 @@ _CORE_IMPORT_CEILINGS = {
     # Maki team-mesh wave (2026-11-30): measured 41; peer_message binds
     # machina.core.team_mesh (roster/board/event kinds) at module scope. One
     # seam, no new package edge.
-    "tools": 41,
+    # Maki read-only browser wave (2026-11-30, reviewed): measured 42;
+    # web_browse binds machina.core.exceptions at module scope, while its
+    # optional Playwright import stays deferred. One seam, no new package edge.
+    "tools": 42,
     "memory": 14,
     "permissions": 1,
     "skills": 4,
@@ -316,7 +319,25 @@ _CORE_IMPORT_CEILINGS = {
 #      worker runs, so a child's approval card is not cancelled by its parent.
 #   +1 resident/runtime.py — bind `db` inside `reconcile_stale_delegations`.
 #   All three are boot-path guards; no module-scope edge moved.
-DEFERRED_IMPORT_CAP = 1383
+# Research depth + worker completion (2026-11-30, re-measured): 1383 -> 1393
+# (+10). Every entry is a guarded boot/handoff path; no module-scope edge moved
+# outside the reviewed tools ceiling above.
+#   +1 api/app.py — lifespan startup binds core.worker_lifecycle for the
+#      bounded archived-worker purge.
+#   +1 cli/maintenance.py — `maintenance purge-workers` binds
+#      core.worker_lifecycle only for that command.
+#   +1 gateway/features/resident.py — the local memory-add handler binds
+#      core.turns to fence transcript writes.
+#   +4 gateway/server.py — startup purge binds core.worker_lifecycle and
+#      resident.store; the completion reporter binds resident.runtime and
+#      resident.worker_updates.
+#   +1 core/orchestrator.py — resident.worker_updates is bound only after a
+#      child's result is durable, so the child chat can be deleted first.
+#   +1 resident/daemon.py — restore() registers the completion reporter.
+#   +1 tools/web_browse.py — optional playwright.async_api stays inside the
+#      read path so the tool imports without the browser dependency.
+#   Census: 1+1+1+4+1+1+1 = 10. No provider/controller edge moved.
+DEFERRED_IMPORT_CAP = 1393
 
 
 def test_module_level_core_imports_only_shrink():
@@ -776,7 +797,12 @@ GOD_FILE_CEILINGS: tuple[tuple[str, int], ...] = (
     # (``_hermes_provider`` launch/detect wrapper, the optional local bearer
     # key, and the dispatch arm). Both are flat table/dispatch growth, not
     # new logic tiers.
-    ("core/provider/specs.py", 237),
+    # Provider transport read-budget wave (2026-11-30, reviewed): specs.py
+    # 237 -> 247 (one body-read budget field plus boundary validation) and
+    # direct.py 367 -> 380 (one read-timeout retry on a fresh socket before
+    # first output; output already started still fails closed). Bounded retry
+    # mechanics, not a new transport tier.
+    ("core/provider/specs.py", 247),
     ("core/provider/audit.py", 247),
     ("core/provider/rate_limit.py", 120),
     ("core/provider/caches.py", 97),
@@ -785,7 +811,7 @@ GOD_FILE_CEILINGS: tuple[tuple[str, int], ...] = (
     ("core/provider/sse.py", 55),
     ("core/provider/openrouter.py", 611),
     ("core/provider/ollama.py", 414),
-    ("core/provider/direct.py", 367),
+    ("core/provider/direct.py", 380),
     ("core/provider/anthropic.py", 581),
     ("core/provider/chatgpt.py", 684),
     ("core/provider/factory.py", 239),
