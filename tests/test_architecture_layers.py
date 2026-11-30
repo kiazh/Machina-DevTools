@@ -158,7 +158,10 @@ _CORE_IMPORT_CEILINGS = {
     # Maki resident/mobile/OpenCLI wave (2026-11-29): measured 40; the
     # resident, peer-message, mobile, and logged-in-browser tools bind their
     # core seams at module scope. Ceiling re-pinned, not a growth allowance.
-    "tools": 40,
+    # Maki team-mesh wave (2026-11-30): measured 41; peer_message binds
+    # machina.core.team_mesh (roster/board/event kinds) at module scope. One
+    # seam, no new package edge.
+    "tools": 41,
     "memory": 14,
     "permissions": 1,
     "skills": 4,

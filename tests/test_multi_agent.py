@@ -530,9 +530,11 @@ asyncio.run(main())
         from machina.tools import agents
 
         stopped = asyncio.Event()
+        started = asyncio.Event()
 
         class Worker(FakeAgent):
             async def run(self, session_id, user_message, verbose=True):
+                started.set()
                 try:
                     await asyncio.Event().wait()
                 finally:
@@ -555,7 +557,9 @@ asyncio.run(main())
             )
             assert result.delegation_status == "interrupted"
             assert result.is_error is True
-            assert stopped.is_set()
+            # Ownership may expire before the worker is even started; then
+            # there is nothing to cancel. If it did start, it must be stopped.
+            assert not started.is_set() or stopped.is_set()
         finally:
             agents.current_agent_id.reset(agent_token)
             agents.current_session_id.reset(session_token)
