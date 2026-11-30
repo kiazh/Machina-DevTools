@@ -926,6 +926,14 @@ async def test_cancelled_stage_cleans_clone_acquired_by_worker(tmp_path, monkeyp
         release.set()
         with pytest.raises(asyncio.CancelledError):
             await task
+        # The clone worker is a thread: cancellation cannot interrupt it, so
+        # its cleanup may land just after the cancelled await returns. Wait
+        # for the bounded cleanup instead of sampling one instant.
+        import time
+
+        deadline = time.monotonic() + 5
+        while root.parent.exists() and time.monotonic() < deadline:
+            await asyncio.sleep(0.02)
         assert not root.parent.exists()
     finally:
         release.set()

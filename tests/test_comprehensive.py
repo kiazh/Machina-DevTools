@@ -878,6 +878,14 @@ class TestErrorHandling:
 
     def test_terminal_timeout(self, monkeypatch):
         """Test terminal with timeout."""
+        import shutil
+        import subprocess
+
+        docker = shutil.which("docker")
+        if docker is None or subprocess.run(
+            [docker, "info"], capture_output=True, timeout=10
+        ).returncode != 0:
+            pytest.skip("docker sandbox backend is unavailable in this environment")
         monkeypatch.setenv("MACHINA_TERMINAL_SANDBOX", "docker")
         from machina.core.exceptions import ToolError
         from machina.tools.terminal import terminal as terminal_fn
