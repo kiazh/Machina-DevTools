@@ -291,7 +291,29 @@ _CORE_IMPORT_CEILINGS = {
 #   The turn-engine, resident runtime, mobile facade, and OpenCLI tool families
 #   keep optional edges inside functions so import cycles stay out of boot.
 #   The repo's tools/architecture_report.py ratchet remains authoritative.
-DEFERRED_IMPORT_CAP = 1362
+# Deep-audit P0/P1 wave (3569dae7, re-measured): 1362 -> 1380 (+18).
+#   Per-file AST deltas (deferred Import/ImportFrom nodes inside functions):
+#     +9 api/routes/streaming.py (bounded SSE/deferred-close retirement)
+#     +3 resident/store.py (recover/downgrade paths bound lazily)
+#     +2 api/routes/mobile.py (mobile authority caps)
+#     +2 resident/runtime.py (grant revocation/runtime recovery)
+#     +1 api/app.py, +1 core/continuity.py, +1 host_setup.py,
+#     +1 permissions/tools.py (declared mutating effects),
+#     +1 tools/meta_harness.py, +1 core/tool_batch_guards.py,
+#     +1 core/tool_result_records.py (redacted persistence seam)
+#     -1 gateway/server.py (consolidated deferred bindings)
+#     -2 core/tool_batch.py, -2 core/tool_results.py (consolidated
+#       preflight/result seams)
+#   Census: +23 additions and -5 removals = +18. No provider/controller
+#   module-scope edge moved.
+# Delegation-turn ownership wave (current tree, re-measured): 1380 -> 1383 (+3).
+#   +1 api/app.py — bind `reconcile_stale_delegations` in lifespan startup so
+#      restart cleanup does not add a module-level resident/runtime edge.
+#   +1 core/orchestrator.py — bind `approval_turn`/`get_current_turn` when a
+#      worker runs, so a child's approval card is not cancelled by its parent.
+#   +1 resident/runtime.py — bind `db` inside `reconcile_stale_delegations`.
+#   All three are boot-path guards; no module-scope edge moved.
+DEFERRED_IMPORT_CAP = 1383
 
 
 def test_module_level_core_imports_only_shrink():

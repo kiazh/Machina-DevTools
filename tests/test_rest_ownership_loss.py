@@ -129,4 +129,9 @@ async def test_http_disconnect_closes_source_before_provider_and_claim(monkeypat
             await closing
     else:
         await closing
-    assert order == ["records", "provider", "claim"]
+    # The source's finally records first, then the provider is closed, then
+    # the claim is released: cleanup must not emit another effect. The
+    # claim-guarded stream wrapper also performs a stale-safe release on
+    # explicit aclose; end_turn is idempotent, so the extra release is
+    # harmless. Repeated cancellation does not skip the provider close.
+    assert order == ["records", "provider", "claim", "claim"]

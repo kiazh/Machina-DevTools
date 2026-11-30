@@ -26,7 +26,9 @@ def test_auto_update_disabled_never_touches_git(monkeypatch):
 
 
 def test_auto_update_fast_forwards_clean_checkout(monkeypatch, tmp_path):
+    pin = "1111111111111111111111111111111111111111"
     monkeypatch.setenv("MACHINA_AUTO_UPDATE", "1")
+    monkeypatch.setenv("MACHINA_UPDATE_PIN", pin)
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.setattr(update.sys.stdout, "isatty", lambda: True)
     monkeypatch.setattr(update, "_repo_root", lambda: tmp_path)
@@ -37,6 +39,8 @@ def test_auto_update_fast_forwards_clean_checkout(monkeypatch, tmp_path):
         calls.append(args)
         if args[:2] == ["git", "fetch"]:
             return _run_result()
+        if args == ["git", "rev-parse", "origin/main"]:
+            return _run_result(stdout=pin + "\n")
         if args[:2] == ["git", "rev-parse"]:
             return _run_result(stdout="false\n")
         if args[:2] == ["git", "rev-list"]:

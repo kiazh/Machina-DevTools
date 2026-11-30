@@ -115,10 +115,12 @@ async def test_turn_produces_tool_delegation_and_approval_spans(tmp_path):
     report = turn_report("t-fm8")
     assert report is not None
     assert report["tool_calls"]["total"] == 3
-    assert report["tool_calls"]["by_outcome"] == {"ok": 2, "paused": 1}
+    # Declaring the real delegate effect means the delegate also pauses for
+    # approval in ask mode; only the read-only probe completes immediately.
+    assert report["tool_calls"]["by_outcome"] == {"ok": 1, "paused": 2}
     assert report["delegations"]["total"] == 1
-    assert report["delegations"]["by_status"] == {"ok": 1}
-    assert report["approval_waits"]["count"] == 1
+    assert report["delegations"]["by_status"] == {"paused": 1}
+    assert report["approval_waits"]["count"] == 2
 
 
 async def test_stream_turn_produces_tool_spans():

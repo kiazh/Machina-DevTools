@@ -317,6 +317,17 @@ async def test_live_agent_learns_then_reuses_personality_with_new_model(
         async def stream_complete(self, **kwargs):
             yield StreamEvent(type="done", response=await self.complete(**kwargs))
 
+    from machina.permissions import store as approval_store
+    from machina.permissions.broker import set_approval_handler
+
+    growth_cards = []
+
+    async def approve(card):
+        growth_cards.append(card["request_id"])
+        await approval_store.resolve_decision(card["request_id"], "approved", principal="tui")
+        return "approved"
+
+    set_approval_handler(approve, principal="tui")
     try:
         session = await session_manager.create(agent_id=owner)
         sessions.append(session.id)
@@ -335,6 +346,7 @@ async def test_live_agent_learns_then_reuses_personality_with_new_model(
             response = await agent.run(session.id, "Please keep answers concise", verbose=False)
         assert response.content == "Understood."
         assert not response.needs_approval
+        assert len(growth_cards) == 1, "personality growth must be approved once"
         assert (await GrowthStore(db_pool).get(owner))["notes"][
             "style:verbosity"
         ] == "Prefer concise answers"
@@ -364,6 +376,7 @@ async def test_live_agent_learns_then_reuses_personality_with_new_model(
         assert "Prefer concise answers" not in disabled.provider.calls[0]["messages"][0]["content"]
         assert (await GrowthStore(db_pool).get(owner))["interactions"] == 2
     finally:
+        set_approval_handler(None)
         for sid in sessions:
             await session_manager.delete(sid)
         await db_pool.execute("DELETE FROM agent_growth WHERE agent_id = $1", owner)

@@ -408,36 +408,36 @@ async def test_complete_call_wraps_reserve_exception_as_database_error(monkeypat
 
 
 @pytest.mark.asyncio
-async def test_complete_call_wraps_finish_exception_after_provider_error(monkeypatch):
-    """complete_call() wraps finish exceptions (after provider failure) in DatabaseError."""
+async def test_complete_call_preserves_provider_error_when_settlement_fails(monkeypatch):
+    """A settlement failure cannot replace the original provider failure."""
     provider = SimpleNamespace(
         model="test", complete=AsyncMock(side_effect=RuntimeError("offline"))
     )
+    finish = AsyncMock(side_effect=RuntimeError("finish failed"))
     monkeypatch.setattr(UsageStore, "reserve", AsyncMock(return_value=uuid.uuid4()))
-    monkeypatch.setattr(UsageStore, "finish", AsyncMock(side_effect=RuntimeError("finish failed")))
+    monkeypatch.setattr(UsageStore, "finish", finish)
     store = UsageStore()
-    with pytest.raises(DatabaseError, match="usage accounting unavailable"):
+    with pytest.raises(RuntimeError, match="offline"):
         await store.complete_call(provider, uuid.uuid4(), "agent", [], max_tokens=8)
+    finish.assert_awaited_once()
 
 
 @pytest.mark.asyncio
-async def test_complete_call_wraps_finish_exception_after_provider_success(monkeypatch):
-    """complete_call() wraps finish exceptions (after provider success) in DatabaseError."""
-    provider = SimpleNamespace(
+async def test_complete_call_preserves_answer_when_settlement_fails(monkeypatch):
+    """A successful provider answer survives a failed usage settlement."""
+    answer = LLMResponse(
+        content="ok",
         model="test",
-        complete=AsyncMock(
-            return_value=LLMResponse(
-                content="ok",
-                model="test",
-                usage={"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-            )
-        ),
+        usage={"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
     )
+    provider = SimpleNamespace(model="test", complete=AsyncMock(return_value=answer))
+    finish = AsyncMock(side_effect=RuntimeError("finish failed"))
     monkeypatch.setattr(UsageStore, "reserve", AsyncMock(return_value=uuid.uuid4()))
-    monkeypatch.setattr(UsageStore, "finish", AsyncMock(side_effect=RuntimeError("finish failed")))
+    monkeypatch.setattr(UsageStore, "finish", finish)
     store = UsageStore()
-    with pytest.raises(DatabaseError, match="usage accounting unavailable"):
-        await store.complete_call(provider, uuid.uuid4(), "agent", [], max_tokens=8)
+    result = await store.complete_call(provider, uuid.uuid4(), "agent", [], max_tokens=8)
+    assert result is answer
+    finish.assert_awaited_once()
 
 
 @pytest.mark.asyncio

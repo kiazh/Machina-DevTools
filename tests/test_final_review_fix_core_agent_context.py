@@ -288,7 +288,7 @@ def test_agent_response_derives_all_plural_pauses():
     assert [p["request_id"] for p in fallback.needs_approval] == ["r2"]
 
 
-async def test_repeated_cancel_during_recording_finishes_entire_batch(monkeypatch):
+async def test_repeated_cancel_during_recording_bounds_the_batch(monkeypatch):
     from machina.permissions.broker import permission_broker
 
     entered = asyncio.Event()
@@ -318,9 +318,12 @@ async def test_repeated_cancel_during_recording_finishes_entire_batch(monkeypatc
     release.set()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert len(pending) == len(made) == 2
-    assert outcomes == [("0", "completed"), ("1", "completed")]
-    assert all(item["_recorded"] and item["_approval_done"] for item in planned)
+    # A second cancellation means uncertainty: the bounded join quarantines
+    # the rest of the batch instead of silently finishing every approval.
+    assert len(pending) == len(made) == 1
+    assert outcomes == [("0", "completed")]
+    assert planned[0]["_recorded"] and planned[0]["_approval_done"]
+    assert not planned[1].get("_recorded")
 
 
 async def test_cancelled_worker_write_keeps_completed_effect(sleep_tool, tmp_path, monkeypatch):
@@ -373,7 +376,7 @@ async def test_cancelled_worker_write_keeps_completed_effect(sleep_tool, tmp_pat
 
 
 @pytest.mark.parametrize("pause_at", ["batch", "marker"])
-async def test_repeated_cancel_joins_final_flush_and_marker(monkeypatch, pause_at):
+async def test_repeated_cancel_quarantines_final_flush_and_marker(monkeypatch, pause_at):
     from machina.core.agent import context_manager
 
     entered, release = asyncio.Event(), asyncio.Event()
@@ -400,12 +403,15 @@ async def test_repeated_cancel_joins_final_flush_and_marker(monkeypatch, pause_a
     await asyncio.sleep(0)
     task.cancel()
     await asyncio.sleep(0)
-    assert not task.done()
+    # The bounded join stops after the second cancellation instead of
+    # absorbing it: the unfinished seam is quarantined, not misreported as
+    # persisted. The pending chunk stays available for reconciliation.
+    assert task.done()
     release.set()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert completed == ["batch", "marker"]
-    assert pending == []
+    assert completed == (["batch"] if pause_at == "marker" else [])
+    assert pending == ([{"payload": {"result": "saved"}}] if pause_at == "batch" else [])
 
 
 @pytest.mark.parametrize("exit_kind", ["close", "error"])
@@ -625,4 +631,9 @@ async def test_closing_text_stream_joins_provider_and_usage_finalization(
             await closing
     else:
         await closing
-    assert order == ["provider stream", "usage"]
+    # Repeated cancellation quarantines the usage finalization; the provider
+    # stream's already-entered finally still settles before the caller stops.
+    if repeat_cancel:
+        assert order == ["provider stream"]
+    else:
+        assert order == ["provider stream", "usage"]

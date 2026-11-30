@@ -252,7 +252,7 @@ async def test_skill_list_query_browse_is_canonical_and_excludes_disabled(
     reg.set_enabled("old-deploy", False)
     monkeypatch.setattr(skills_module, "skill_registry", reg)
 
-    out = skill_list(query="deploy the service")
+    out = await skill_list(query="deploy the service")
     assert "team-deploy" in out
     assert "old-deploy" not in out
 
@@ -262,7 +262,7 @@ async def test_skill_list_query_browse_is_canonical_and_excludes_disabled(
     assert listed == expected
 
     # The empty-query browse path still lists enabled skills in stable order.
-    browse = skill_list(query="")
+    browse = await skill_list(query="")
     assert "team-deploy" in browse and "old-deploy" not in browse
     assert "Next offset" not in browse  # one enabled skill, one page
 
@@ -271,9 +271,9 @@ async def test_skill_list_query_browse_is_canonical_and_excludes_disabled(
         reg.create_skill(
             f"deploy-ext-{index}", f"Deploy extension {index}", "S", triggers=["deploy"]
         )
-    first = skill_list(query="deploy")
+    first = await skill_list(query="deploy")
     assert first.splitlines()[-1].startswith("Next offset: ")
-    second = skill_list(query="deploy", offset=4)
+    second = await skill_list(query="deploy", offset=4)
     assert first.splitlines()[0] != second.splitlines()[0]
 
     # Typed parameters are unchanged (R4-090 pin lives in test_r4_090_tools).

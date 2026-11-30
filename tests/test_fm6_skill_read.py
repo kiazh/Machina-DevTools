@@ -23,7 +23,8 @@ def _registry_with_emoji_body(tmp_path) -> tuple[SkillRegistry, str]:
 
 
 @pytest.mark.parametrize("budget", list(range(160, 1201, 7)))
-def test_excerpt_plus_continuation_reconstructs_content(budget, tmp_path, monkeypatch):
+@pytest.mark.asyncio
+async def test_excerpt_plus_continuation_reconstructs_content(budget, tmp_path, monkeypatch):
     import machina.skills.registry as skills_module
     from machina.skills.runtime import automatic_skill_context
     from machina.tools.skills import skill_read
@@ -39,7 +40,7 @@ def test_excerpt_plus_continuation_reconstructs_content(budget, tmp_path, monkey
     offset = int(match.group(1))
     excerpt = text.split("### deploy\n", 1)[1].split("\n[Instruction excerpt ends", 1)[0]
 
-    read = skill_read("deploy", offset=offset, limit=8000)
+    read = await skill_read("deploy", offset=offset, limit=8000)
     body = read.split("]:\n", 1)[1]
     # The served excerpt and the continuation must tile the content exactly.
     assert excerpt + body == content

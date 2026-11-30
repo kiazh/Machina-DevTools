@@ -122,14 +122,22 @@ async def test_read_file_small_file_result_is_unchanged(tmp_path, monkeypatch):
 
 
 async def test_read_file_pages_past_a_giant_line_without_buffering_it(tmp_path, monkeypatch):
-    """Skipping an out-of-window giant line stays piece-bounded."""
+    """Skipping an out-of-window giant line stops at the absolute scan bound.
+
+    The old behavior scanned the whole 2 MiB line to reach the requested
+    page; that made `offset` an unbounded-read primitive. The read now fails
+    closed with a lower-bound error once the skipped bytes exceed the scan
+    budget, so no oversized line is buffered or silently traversed.
+    """
     fmod = _file_module(tmp_path, monkeypatch)
     target = tmp_path / "giant.txt"
     target.write_text("a" * (2 * 1024 * 1024) + "\ntarget-line\n", encoding="utf-8")
 
     page = await fmod.read_file("giant.txt", offset=2, limit=5, max_size=4096)
 
-    assert page == "target-line\n"
+    assert page.startswith("Error: offset exceeds the read scan budget;")
+    assert "at least 1 lines" in page
+    assert "target-line" not in page
 
 
 # ---------------------------------------------------------------------------

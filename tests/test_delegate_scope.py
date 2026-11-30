@@ -414,10 +414,19 @@ async def test_parallel_delegate_fan_out_runs_every_subagent(tmp_path, monkeypat
         "machina.core.agent.context_manager.get_latest_images", AsyncMock(return_value=[])
     )
 
-    async def unexpected_approval(card):
-        pytest.fail("fan-out requested approval")
+    # Mutating delegation effects now need one exact approval per call. The
+    # fan-out contract is unchanged: all three workers must run, so the test
+    # harness resolves each card instead of forbidding approvals entirely.
+    from machina.permissions import store as approval_store
 
-    set_approval_handler(unexpected_approval)
+    approved_cards = []
+
+    async def approve(card):
+        approved_cards.append(card["request_id"])
+        await approval_store.resolve_decision(card["request_id"], "approved", principal="tui")
+        return "approved"
+
+    set_approval_handler(approve, principal="tui")
 
     from machina.core import orchestrator as orchestrator_module
     from machina.tools import agents as agents_module
@@ -474,6 +483,7 @@ async def test_parallel_delegate_fan_out_runs_every_subagent(tmp_path, monkeypat
         response = await agent.run(session.id, "Research, fix, and test", verbose=False)
         assert response.content == "synthesized"
         assert sorted(ran) == ["coder", "coder", "researcher"]
+        assert len(approved_cards) == 3, "each delegate must be separately approved"
         results = [
             message.get("content", "")
             for message in provider.calls[1]["messages"]

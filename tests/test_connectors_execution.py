@@ -24,7 +24,7 @@ def test_native_mcp_tools_are_lazy():
     assert {"mcp_connect", "mcp_disconnect"} <= set(registry.list_tools())
 
 
-def test_full_grant_allows_mcp_calls_without_approval():
+def test_full_grant_still_requires_final_review_for_external_mcp_sends():
     from machina.connectors.execution import call_spec
 
     service = ConnectorService()
@@ -46,14 +46,14 @@ def test_full_grant_allows_mcp_calls_without_approval():
     )
     args = {"name": "fixture__echo", "arguments": {"text": "hello"}}
     req = build_request(**call_spec(service, args), tool="mcp_call", mode="full")
-    # Full mode is explicit no-approval authority: a live session grant
-    # allows the call without an approval card.
-    assert (
-        decide(
-            req, [{"mode": "full", "capability": "session", "digest": "full-mode-session"}]
-        ).verdict
-        == "allowed"
+    # Full mode is explicit no-approval authority for routine work, but an
+    # irreversible external send still needs one final human confirmation on
+    # the exact call. A session grant cannot pre-authorize this capability.
+    decision = decide(
+        req, [{"mode": "full", "capability": "session", "digest": "full-mode-session"}]
     )
+    assert decision.verdict == "pending"
+    assert "external send" in decision.reason
     service.registry.update("fixture", argv=["--changed"])
     service.registry.set_tools(
         "fixture",

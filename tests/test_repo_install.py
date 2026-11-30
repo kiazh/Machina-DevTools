@@ -932,7 +932,8 @@ async def test_cancelled_stage_cleans_clone_acquired_by_worker(tmp_path, monkeyp
 
 
 @pytest.mark.parametrize("activate", [False, True])
-async def test_cancelled_repo_mutation_preserves_public_result(tmp_path, monkeypatch, activate):
+@pytest.mark.parametrize("repeat_cancel", [False, True])
+async def test_repo_mutation_cancel_settlement(tmp_path, monkeypatch, activate, repeat_cancel):
     import asyncio
     import threading
 
@@ -970,18 +971,34 @@ async def test_cancelled_repo_mutation_preserves_public_result(tmp_path, monkeyp
     try:
         assert await asyncio.to_thread(entered.wait, 5)
         task.cancel()
-        await asyncio.sleep(0)
-        task.cancel()
+        if repeat_cancel:
+            await asyncio.sleep(0)
+            task.cancel()
         release.set()
-        with pytest.raises(CompletedOnCancellation) as caught:
-            await task
-        assert "alpha" in caught.value.result
-        if activate:
-            assert (skills / "alpha" / "SKILL.md").exists()
-            assert caught.value.result.startswith("Installed")
+        if repeat_cancel:
+            # A second cancellation is uncertainty: the join quarantines the
+            # worker and re-raises. No public result may be delivered; a new
+            # staged plan must not be published from a quarantined join. An
+            # already-reviewed plan stays loadable.
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            if activate:
+                _, staged = repo_install.load_staged_plan(digest)
+                assert staged.exists()
+            else:
+                assert not list((tmp_path / "staging").rglob("plan.json"))
         else:
-            digest = caught.value.result.split("DIGEST:")[-1]
-            repo_install.load_staged_plan(digest)
+            # One cancellation is consumed and the entered worker settles:
+            # its public result and durable effect are preserved.
+            with pytest.raises(CompletedOnCancellation) as caught:
+                await task
+            assert "alpha" in caught.value.result
+            if activate:
+                assert (skills / "alpha" / "SKILL.md").exists()
+                assert caught.value.result.startswith("Installed")
+            else:
+                digest = caught.value.result.split("DIGEST:")[-1]
+                repo_install.load_staged_plan(digest)
         assert not root.parent.exists()
     finally:
         release.set()

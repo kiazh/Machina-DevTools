@@ -51,6 +51,28 @@ def _stub_context_writes(monkeypatch):
     return None
 
 
+@pytest.fixture(autouse=True)
+def _approve_mutating_probes():
+    """Delegate probes are mutating effects: resolve their exact cards.
+
+    The concurrency assertions below are about scheduling, not about
+    bypassing approval. Auto-approving keeps the probes running while the
+    policy still creates one durable card per call.
+    """
+    from machina.permissions import store as approval_store
+    from machina.permissions.broker import set_approval_handler
+
+    async def approve(card):
+        await approval_store.resolve_decision(card["request_id"], "approved", principal="tui")
+        return "approved"
+
+    set_approval_handler(approve, principal="tui")
+    try:
+        yield
+    finally:
+        set_approval_handler(None)
+
+
 @pytest.fixture
 def slow_tool(monkeypatch):
     """Register a tool that sleeps, and record concurrency high-water mark."""

@@ -62,7 +62,8 @@ def test_automatic_workflow_prompt_is_bounded_and_native(tmp_path, monkeypatch):
     assert get_token_count(text) <= 1200
 
 
-def test_resource_paths_resolve_skill_relative_names(tmp_path, monkeypatch):
+@pytest.mark.asyncio
+async def test_resource_paths_resolve_skill_relative_names(tmp_path, monkeypatch):
     import machina.skills.registry as module
     from machina.tools.skills import skill_resource
 
@@ -80,10 +81,11 @@ def test_resource_paths_resolve_skill_relative_names(tmp_path, monkeypatch):
     relative = full.removeprefix(
         str(__import__("pathlib").PurePosixPath(skill.metadata["bundle_path"]).parent) + "/"
     )
-    assert skill_resource(skill.name, relative) == skill_resource(skill.name, full)
+    assert await skill_resource(skill.name, relative) == await skill_resource(skill.name, full)
 
 
-def test_skill_read_search_returns_real_continuation_offsets(tmp_path, monkeypatch):
+@pytest.mark.asyncio
+async def test_skill_read_search_returns_real_continuation_offsets(tmp_path, monkeypatch):
     import re
 
     import machina.skills.registry as module
@@ -94,7 +96,7 @@ def test_skill_read_search_returns_real_continuation_offsets(tmp_path, monkeypat
     skills.create_skill("guide", "A guide", content)
     _give_metadata(skills, "guide")
     monkeypatch.setattr(module, "skill_registry", skills)
-    text = skill_read("guide", query="Testing", limit=30)
+    text = await skill_read("guide", query="Testing", limit=30)
     match = re.search(r"\[(\d+):(\d+)/", text)
     start, end = map(int, match.groups())
     assert content[start:end] in text

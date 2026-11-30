@@ -193,7 +193,19 @@ async def test_agent_tool_execution_sets_and_resets_session_context(monkeypatch,
     events = [
         event async for event in agent._execute_tool_calls_stream(response, [], [], session_id)
     ]
-    assert [event.type for event in events] == ["tool_call", "tool_result"]
-    assert seen == [(session_id, "harness")]
+    if tool_name in {"delegate", "remember", "share_memory"}:
+        # Mutating delegation/memory effects now require a human decision;
+        # the tool body is not executed until that approval is resolved.
+        # The pause is emitted as a terminal tool_result followed by an
+        # approval card; the tool body itself never runs.
+        assert [event.type for event in events] == [
+            "tool_call",
+            "tool_result",
+            "needs_approval",
+        ]
+        assert seen == []
+    else:
+        assert [event.type for event in events] == ["tool_call", "tool_result"]
+        assert seen == [(session_id, "harness")]
     assert current_session_id.get() is None
     assert current_agent_id.get() is None

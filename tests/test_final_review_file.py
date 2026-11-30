@@ -261,13 +261,14 @@ def test_read_page_bounds_total_scan_for_large_file(tmp_path):
     target.write_text("".join(f"line-{i}\n" for i in range(n)), encoding="utf-8")
 
     stream = _CountingStream(target)
-    page, shown, total, exact = fmod._read_page(
+    page, shown, total, exact, scan_limited = fmod._read_page(
         stream, offset=1, limit=10, max_bytes=1 << 20, path="big.log"
     )
 
     assert shown == 10
     assert page.splitlines()[0] == "line-0"
     assert exact is False, "a page far above the scan budget must not claim an exact total"
+    assert scan_limited is False, "line-count scan stops on its own line cap"
     assert total >= 10
     # Bounded: ~one read per line up to the scan cap, never the whole file.
     assert stream.calls <= fmod._READ_TOTAL_SCAN_LINES + 20
@@ -278,12 +279,12 @@ def test_read_page_reports_exact_total_for_small_file(tmp_path):
     target = tmp_path / "small.log"
     target.write_text("alpha\nbeta\ngamma\n", encoding="utf-8")
 
-    page, shown, total, exact = fmod._read_page(
+    page, shown, total, exact, scan_limited = fmod._read_page(
         _CountingStream(target), offset=1, limit=10, max_bytes=1 << 20, path="small.log"
     )
 
     assert page == "alpha\nbeta\ngamma\n"
-    assert (shown, total, exact) == (3, 3, True)
+    assert (shown, total, exact, scan_limited) == (3, 3, True, False)
 
 
 async def test_read_file_marker_reports_lower_bound_for_huge_file(tmp_path, monkeypatch):
@@ -361,13 +362,14 @@ def test_optional_total_scan_bounds_bytes_within_and_across_lines(monkeypatch, t
             return text
 
     stream = CountingText(prefix + tail)
-    page, shown, total, exact = fmod._read_page(
+    page, shown, total, exact, scan_limited = fmod._read_page(
         stream, offset=1, limit=10, max_bytes=1024, path="tail.log"
     )
     assert page == prefix
     assert shown == 10
     assert total >= 11
     assert not exact
+    assert scan_limited is True, "a trailing oversized line sets the scan-limited flag"
     assert stream.consumed <= len(prefix.encode()) + 1024 + 4 * 64
     assert stream.tell() < len(prefix + tail)
 
@@ -386,11 +388,11 @@ def test_total_scan_byte_budget_does_not_limit_required_offset_traversal(monkeyp
     import io
 
     monkeypatch.setattr(fmod, "_READ_TOTAL_SCAN_BYTES", 128)
-    page, shown, total, exact = fmod._read_page(
+    page, shown, total, exact, scan_limited = fmod._read_page(
         io.StringIO("x" * 4096 + "\nselected\n"),
         offset=2,
         limit=1,
         max_bytes=64,
         path="offset.log",
     )
-    assert (page, shown, total, exact) == ("selected\n", 1, 2, True)
+    assert (page, shown, total, exact, scan_limited) == ("selected\n", 1, 2, True, False)

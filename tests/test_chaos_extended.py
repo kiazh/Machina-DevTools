@@ -1668,10 +1668,13 @@ class TestUsageStoreConcurrent:
                 max_tokens=8,
             )
 
-    async def test_finish_with_db_failure_propagates_and_complete_call_wraps(self, monkeypatch):
-        """A DB failure inside finish() propagates from finish(), and
-        complete_call() wraps it in DatabaseError."""
-        from machina.core.exceptions import DatabaseError
+    async def test_finish_with_db_failure_preserves_complete_call_answer(self, monkeypatch):
+        """finish() surfaces DB failures; complete_call() keeps the answer.
+
+        Settlement is an accounting seam, not a provider outcome: a failed
+        finish leaves the reserved row for cleanup but must not discard an
+        answer the provider already produced.
+        """
         from machina.core.usage import UsageStore
 
         store = UsageStore()
@@ -1719,16 +1722,16 @@ class TestUsageStoreConcurrent:
                 return False
 
         # reserve() succeeds via the fake conn; finish() still hits the
-        # failing execute().
+        # failing execute(). The successful provider answer survives.
         mock_db.acquire = MagicMock(side_effect=lambda: _Acquire())
-        with pytest.raises(DatabaseError, match="usage accounting unavailable"):
-            await store.complete_call(
-                _Provider(),
-                uuid.uuid4(),
-                "agent",
-                [{"role": "user", "content": "hello"}],
-                max_tokens=8,
-            )
+        answer = await store.complete_call(
+            _Provider(),
+            uuid.uuid4(),
+            "agent",
+            [{"role": "user", "content": "hello"}],
+            max_tokens=8,
+        )
+        assert answer.content == "ok"
 
 
 # ===========================================================================

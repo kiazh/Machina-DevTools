@@ -172,10 +172,10 @@ async def test_ecc_resource_tool_pages_and_read_policy(monkeypatch):
     skills = SkillRegistry()
     skills.load_all()
     monkeypatch.setattr(module, "skill_registry", skills)
-    first = skill_resource("ecc-python-patterns", "LICENSE", limit=100)
-    second = skill_resource("ecc-python-patterns", "LICENSE", offset=100, limit=100)
+    first = await skill_resource("ecc-python-patterns", "LICENSE", limit=100)
+    second = await skill_resource("ecc-python-patterns", "LICENSE", offset=100, limit=100)
     assert "[0:100/" in first and "[100:200/" in second
-    assert "Error:" in skill_resource("ecc-python-patterns", "../../.env")
+    assert "Error:" in await skill_resource("ecc-python-patterns", "../../.env")
     assert (
         action_for_tool("skill_resource", {"skill_name": "ecc-python-patterns"})["operation"]
         == "skill.read"

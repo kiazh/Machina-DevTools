@@ -912,39 +912,41 @@ def _tool_registry(tmp_path, monkeypatch):
     return reg
 
 
-def test_native_skill_read_legacy_offsets_byte_identical(tmp_path, monkeypatch):
+@pytest.mark.asyncio
+async def test_native_skill_read_legacy_offsets_byte_identical(tmp_path, monkeypatch):
     from machina.tools.skills import skill_read
 
     reg = _tool_registry(tmp_path, monkeypatch)
     body = reg.get_skill_content("deploy-guide")
     total = len(body)
 
-    assert skill_read("deploy-guide", offset=4, limit=10) == (
+    assert await skill_read("deploy-guide", offset=4, limit=10) == (
         f"Skill deploy-guide [4:14/{total}]:\n{body[4:14]}"
     )
     assert (
-        skill_read("deploy-guide") == f"Skill deploy-guide [0:{total}/{total}]:\n{body}"
+        await skill_read("deploy-guide") == f"Skill deploy-guide [0:{total}/{total}]:\n{body}"
     )
     # revision only matters in section mode; without section the read is legacy.
-    assert skill_read("deploy-guide", offset=4, limit=10, revision="whatever") == (
+    assert await skill_read("deploy-guide", offset=4, limit=10, revision="whatever") == (
         f"Skill deploy-guide [4:14/{total}]:\n{body[4:14]}"
     )
-    query_read = skill_read("deploy-guide", query="focused suite")
+    query_read = await skill_read("deploy-guide", query="focused suite")
     assert "focused suite" in query_read and query_read.startswith(
         "Skill deploy-guide ["
     )
 
-    assert skill_read("no-such-skill") == "Error: skill not found or disabled"
+    assert await skill_read("no-such-skill") == "Error: skill not found or disabled"
     assert (
-        skill_read("deploy-guide", offset=99999)
+        await skill_read("deploy-guide", offset=99999)
         == "Error: offset is outside the skill content"
     )
     assert (
-        skill_read("deploy-guide", limit=0) == "Error: limit must be between 1 and 8000"
+        await skill_read("deploy-guide", limit=0) == "Error: limit must be between 1 and 8000"
     )
 
 
-def test_native_skill_read_section_exact_continuation_and_stale(tmp_path, monkeypatch):
+@pytest.mark.asyncio
+async def test_native_skill_read_section_exact_continuation_and_stale(tmp_path, monkeypatch):
     from machina.skills.search import content_revision
     from machina.skills.sections import index_sections
     from machina.tools.skills import skill_read
@@ -955,11 +957,11 @@ def test_native_skill_read_section_exact_continuation_and_stale(tmp_path, monkey
     revision = content_revision(reg.get("deploy-guide"))
     marker = f"revision {revision}:\n"
 
-    whole = skill_read("deploy-guide", section="run-tests")
+    whole = await skill_read("deploy-guide", section="run-tests")
     assert whole.split(marker, 1)[1] == section_text
     assert whole.startswith("Skill deploy-guide section run-tests [0:")
 
-    first = skill_read("deploy-guide", section="run-tests", limit=12)
+    first = await skill_read("deploy-guide", section="run-tests", limit=12)
     served = first.split(marker, 1)[1].split("\n[Section continues", 1)[0]
     assert served == section_text[:12]
     assert first.endswith(
@@ -967,21 +969,21 @@ def test_native_skill_read_section_exact_continuation_and_stale(tmp_path, monkey
         f"section='run-tests', revision={revision!r}, offset=12.]"
     )
 
-    resumed = skill_read(
+    resumed = await skill_read(
         "deploy-guide", section="run-tests", revision=revision, offset=12, limit=12
     )
     resumed_text = resumed.split(marker, 1)[1].split("\n[Section continues", 1)[0]
     assert resumed_text == section_text[12:24]
 
-    stale = skill_read("deploy-guide", section="run-tests", revision="0000000000000000")
+    stale = await skill_read("deploy-guide", section="run-tests", revision="0000000000000000")
     assert stale.startswith("Error:")
     assert "Re-read the section" in stale
     assert section_text[:24] not in stale
 
-    unknown = skill_read("deploy-guide", section="no-such-section")
+    unknown = await skill_read("deploy-guide", section="no-such-section")
     assert unknown.startswith("Error:")
     assert "no-such-section" in unknown
 
-    assert skill_read("deploy-guide", section="run-tests", limit=0) == (
+    assert await skill_read("deploy-guide", section="run-tests", limit=0) == (
         "Error: limit must be between 1 and 8000"
     )

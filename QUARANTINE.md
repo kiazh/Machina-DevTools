@@ -13,3 +13,38 @@ working on the worker lifecycle.
 
 The rest of the external suite runs normally; the repository's own regression
 suite and `tools/architecture_report.py` remain the authoritative product gates.
+
+## Additional quarantined decisions (external DevTools suite)
+
+These are **not deleted tests**. Their expected result depends on a product
+decision not settled by the audit notes in this tree, so the suite asserts the
+current fail-closed behavior and records the open question here.
+
+### 1. Repeated cancellation during `repo_stage` / `repo_activate`
+
+- **Test:** `tests/test_repo_install.py::test_repo_mutation_cancel_settlement[False/True]`
+  (renamed from `test_cancelled_repo_mutation_preserves_public_result`).
+- **Reason:** `await_joined` now consumes one cancellation but quarantines and
+  re-raises on the second (`docs/audit/2026-11-29/core-turn-tools.md`, F4).
+  With the join quarantined, `repo_stage`'s cleanup removes the source clone
+  while the worker thread is still gated, so the worker cannot publish a new
+  staged plan. `repo_activate` keeps the effect of an already-reviewed plan.
+  Whether a quarantined worker's partial staging should ever be published (or
+  resumed) is undecided; the suite asserts the current fail-closed outcome:
+  `CancelledError` to the caller, no new `plan.json`, no clone left behind.
+- **Exit criterion:** a product ADR/issue decides whether quarantined repo
+  workers publish their result. If "publish" is chosen, change the assertion
+  to the delivered result and fix the product cleanup so it waits for the
+  worker before removing its input; if "discard" is chosen, keep the assertion
+  and delete this entry.
+
+### 2. CLI SIGINT under parallel test load
+
+- **Test:** `tests/test_cli_turn_e2e.py::test_chat_sigint_cancels_slow_tool_turn_and_releases_claim`.
+- **Reason:** the test's fixed 10 s `communicate()` deadline was exceeded in one
+  six-group parallel local run, while three consecutive focused runs passed in
+  ~2 s. This looks like load contention, not a product regression; no timing
+  constant was weakened.
+- **Exit criterion:** the same test passes in the final sequential run of all
+  41 IDs; if it fails again sequentially, diagnose as a product regression
+  before changing any deadline.
