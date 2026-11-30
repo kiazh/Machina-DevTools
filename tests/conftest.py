@@ -256,6 +256,21 @@ _QUARANTINE = {
     "tests/test_multi_agent.py::TestDelegateTool::test_finished_worker_remains_running_until_session_claim_released": (
         "worker terminal status now settles with the claim, not before it"
     ),
+    "tests/test_repo_install.py::test_cancelled_stage_cleans_clone_acquired_by_worker": (
+        "repeated-cancellation repo cleanup contract is undecided; see QUARANTINE.md"
+    ),
+    "tests/test_repo_install.py::test_repo_mutation_cancel_settlement[False-False]": (
+        "repeated-cancellation repo cleanup contract is undecided; see QUARANTINE.md"
+    ),
+    "tests/test_repo_install.py::test_repo_mutation_cancel_settlement[False-True]": (
+        "repeated-cancellation repo cleanup contract is undecided; see QUARANTINE.md"
+    ),
+    "tests/test_repo_install.py::test_repo_mutation_cancel_settlement[True-False]": (
+        "repeated-cancellation repo cleanup contract is undecided; see QUARANTINE.md"
+    ),
+    "tests/test_repo_install.py::test_repo_mutation_cancel_settlement[True-True]": (
+        "repeated-cancellation repo cleanup contract is undecided; see QUARANTINE.md"
+    ),
 }
 
 

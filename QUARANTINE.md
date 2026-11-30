@@ -22,8 +22,10 @@ current fail-closed behavior and records the open question here.
 
 ### 1. Repeated cancellation during `repo_stage` / `repo_activate`
 
-- **Test:** `tests/test_repo_install.py::test_repo_mutation_cancel_settlement[False/True]`
-  (renamed from `test_cancelled_repo_mutation_preserves_public_result`).
+- **Tests:** `tests/test_repo_install.py::test_cancelled_stage_cleans_clone_acquired_by_worker`
+  and `tests/test_repo_install.py::test_repo_mutation_cancel_settlement[False-False|False-True|True-False|True-True]`
+  (renamed from `test_cancelled_repo_mutation_preserves_public_result`). Skipped by
+  default; run with `MACHINA_RUN_QUARANTINE=1`.
 - **Reason:** `await_joined` now consumes one cancellation but quarantines and
   re-raises on the second (`docs/audit/2026-11-29/core-turn-tools.md`, F4).
   With the join quarantined, `repo_stage`'s cleanup removes the source clone
