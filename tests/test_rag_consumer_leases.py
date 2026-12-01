@@ -61,6 +61,7 @@ async def test_consumer_keeps_pipeline_open_until_finished(monkeypatch, consumer
     for module in (web_research, web_crawl):
         monkeypatch.setattr(module, "active_agent_scope", AsyncMock(return_value=("harness", sid)))
         monkeypatch.setattr(module.db, "fetchval", AsyncMock(return_value=False))
+    monkeypatch.setattr(web_research.db, "fetch", AsyncMock(return_value=[]))
     monkeypatch.setattr(
         web_research,
         "_search_web_results",

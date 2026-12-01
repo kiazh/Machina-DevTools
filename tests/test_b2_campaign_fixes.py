@@ -571,12 +571,12 @@ async def test_research_stores_the_same_redacted_source_used_for_dedup(monkeypat
         research_module, "acquire_rag_pipeline", AsyncMock(return_value=pipeline)
     )
     monkeypatch.setattr(research_module, "release_rag_pipeline", AsyncMock())
-    exists = AsyncMock(return_value=False)
-    monkeypatch.setattr(research_module.db, "fetchval", exists)
+    fetch = AsyncMock(return_value=[])
+    monkeypatch.setattr(research_module.db, "fetch", fetch)
 
     await research_module.web_research("guide")
 
-    assert exists.await_args.args[-1] == stored
+    assert fetch.await_args.args[-1] == stored
     indexed = pipeline.index_document.await_args.kwargs
     assert indexed["source"].source == stored
     assert indexed["metadata"]["url"] == stored
