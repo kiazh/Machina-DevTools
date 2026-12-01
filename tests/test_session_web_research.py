@@ -29,7 +29,7 @@ async def test_web_research_fetches_and_indexes_with_session_and_source(monkeypa
         "extract_url_text",
         AsyncMock(return_value="Fetched reference text."),
     )
-    monkeypatch.setattr(research_module.db, "fetchval", AsyncMock(return_value=False))
+    monkeypatch.setattr(research_module.db, "fetch", AsyncMock(return_value=[]))
     monkeypatch.setattr(research_module, "acquire_rag_pipeline", AsyncMock(return_value=pipeline))
 
     response = await research_module.web_research("reference guide")
@@ -64,7 +64,6 @@ async def test_web_research_does_not_duplicate_an_indexed_url(monkeypatch):
         "extract_url_text",
         AsyncMock(return_value="Fetched reference text."),
     )
-    monkeypatch.setattr(research_module.db, "fetchval", AsyncMock(return_value=True))
     monkeypatch.setattr(
         research_module.db,
         "fetch",
@@ -96,20 +95,7 @@ def research_stubs(monkeypatch):
         research_module, "active_agent_scope", AsyncMock(return_value=("harness", sid))
     )
     monkeypatch.setattr(research_module, "acquire_rag_pipeline", AsyncMock(return_value=pipeline))
-    monkeypatch.setattr(research_module.db, "fetchval", AsyncMock(return_value=False))
-    monkeypatch.setattr(
-        research_module.db,
-        "fetch",
-        AsyncMock(
-            return_value=[
-                {
-                    "payload_msgpack": msgpack.packb(
-                        {"text": "Saved page text.", "metadata": {"chunk_index": 0}}
-                    )
-                }
-            ]
-        ),
-    )
+    monkeypatch.setattr(research_module.db, "fetch", AsyncMock(return_value=[]))
     return pipeline
 
 
@@ -144,8 +130,16 @@ async def test_research_duplicate_check_matches_stored_redacted_source(monkeypat
         research_module, "_search_web_results", AsyncMock(return_value=[("Page", url, "")])
     )
     monkeypatch.setattr(research_module, "extract_url_text", AsyncMock(return_value="Page text"))
-    exists = AsyncMock(return_value=True)
-    monkeypatch.setattr(research_module.db, "fetchval", exists)
+    exists = AsyncMock(
+        return_value=[
+            {
+                "payload_msgpack": msgpack.packb(
+                    {"text": "Saved page text.", "metadata": {"chunk_index": 0}}
+                )
+            }
+        ]
+    )
+    monkeypatch.setattr(research_module.db, "fetch", exists)
 
     await research_module.web_research("question")
 
@@ -182,7 +176,6 @@ async def test_web_research_discloses_a_stored_snapshot(monkeypatch):
         "_search_web_results",
         AsyncMock(return_value=[("Reference", "https://example.com/guide", "snippet")]),
     )
-    monkeypatch.setattr(research_module.db, "fetchval", AsyncMock(return_value=True))
     monkeypatch.setattr(
         research_module.db,
         "fetch",
@@ -224,7 +217,7 @@ async def test_web_research_excerpt_is_redacted(monkeypatch):
     monkeypatch.setattr(
         research_module, "extract_url_text", AsyncMock(return_value=f"before {secret} after")
     )
-    monkeypatch.setattr(research_module.db, "fetchval", AsyncMock(return_value=False))
+    monkeypatch.setattr(research_module.db, "fetch", AsyncMock(return_value=[]))
     monkeypatch.setattr(research_module, "acquire_rag_pipeline", AsyncMock(return_value=pipeline))
 
     response = await research_module.web_research("reference guide")
