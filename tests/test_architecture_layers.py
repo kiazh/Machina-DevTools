@@ -357,7 +357,12 @@ _CORE_IMPORT_CEILINGS = {
 #   -1 core/orchestrator.py — completion reporting moved to the durable loop;
 #      the orchestrator no longer binds resident.worker_updates.
 #   Census: 8+8+1+1+1+1-1 = 19.
-DEFERRED_IMPORT_CAP = 1412
+# Harness MCP reconnect (2026-12-02): 1412 -> 1413 (+1).
+#   +1 cli/chat.py — one-shot chat binds runtime_services only when it
+#      reconnects enabled MCP servers for the first turn. The long-lived
+#      gateway/TUI path already owns this work; this keeps the headless
+#      harness path equivalent without loading the runtime graph at import.
+DEFERRED_IMPORT_CAP = 1413
 
 
 def test_module_level_core_imports_only_shrink():
