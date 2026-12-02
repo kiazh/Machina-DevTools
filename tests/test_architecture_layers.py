@@ -337,7 +337,27 @@ _CORE_IMPORT_CEILINGS = {
 #   +1 tools/web_browse.py — optional playwright.async_api stays inside the
 #      read path so the tool imports without the browser dependency.
 #   Census: 1+1+1+4+1+1+1 = 10. No provider/controller edge moved.
-DEFERRED_IMPORT_CAP = 1393
+# Maki unified computer + durable replies + private browser (2026-12-02,
+# re-measured): 1393 -> 1412 (+19). Every entry is a guarded execution path;
+# no new module-scope core edge moved (tools stays at its 42 ceiling).
+#   +8 tools/computer.py — the unified router binds bounded child-process
+#      helpers, turn joining, and the per-worker session id only inside the
+#      action path; the private browser is a module-level tools-to-tools seam.
+#   +8 resident/worker_updates.py — durable reply delivery binds the DB,
+#      history, gateway errors, and profile key inside poll/reserve/reconcile
+#      so importing the module stays cheap.
+#   +1 tools/resident.py — resident_voice_update binds self_model only when a
+#      voice note is saved.
+#   +1 gateway/features/resident.py — project deletion binds resident.life only
+#      when the operator deletes a project.
+#   +1 permissions/tools.py — the computer action spec is bound only for the
+#      computer tool branch.
+#   +1 tools/private_browser.py — Playwright stays lazy so the module imports
+#      without the optional browser extra.
+#   -1 core/orchestrator.py — completion reporting moved to the durable loop;
+#      the orchestrator no longer binds resident.worker_updates.
+#   Census: 8+8+1+1+1+1-1 = 19.
+DEFERRED_IMPORT_CAP = 1412
 
 
 def test_module_level_core_imports_only_shrink():
