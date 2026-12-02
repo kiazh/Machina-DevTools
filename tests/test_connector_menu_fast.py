@@ -1,7 +1,7 @@
 """Fast checks for the two local MCP menu accelerators.
 
 `cached_tools_list` must never re-list over the network, and startup
-auto-connect must never launch stdio servers or open an authorization flow.
+auto-connect reconnects enabled servers without opening an authorization flow.
 """
 
 from __future__ import annotations
@@ -77,7 +77,7 @@ def test_startup_auto_connect_never_opens_authorization_without_cached_credentia
     asyncio.run(run())
 
 
-def test_startup_auto_connect_skips_stdio_and_never_needs_a_browser() -> None:
+def test_startup_auto_connect_reconnects_http_and_stdio_without_a_browser() -> None:
     async def run() -> None:
         service = ConnectorService(store=None)
         service.registry.add(_http("vercel"))
@@ -92,8 +92,8 @@ def test_startup_auto_connect_skips_stdio_and_never_needs_a_browser() -> None:
 
         service.connect_and_discover = fake_connect  # type: ignore[method-assign]
         result = await service.auto_connect_authorized()
-        assert result == {"vercel": "connected"}
-        assert connected == ["vercel"]
+        assert result == {"vercel": "connected", "local": "connected"}
+        assert connected == ["local", "vercel"]
 
     asyncio.run(run())
 
