@@ -362,7 +362,7 @@ _CORE_IMPORT_CEILINGS = {
 #      reconnects enabled MCP servers for the first turn. The long-lived
 #      gateway/TUI path already owns this work; this keeps the headless
 #      harness path equivalent without loading the runtime graph at import.
-DEFERRED_IMPORT_CAP = 1413
+DEFERRED_IMPORT_CAP = 1414
 
 
 def test_module_level_core_imports_only_shrink():
@@ -612,6 +612,10 @@ def test_deferred_import_count_ratchet():
     #        only when a REST job changes the session's agent.
     #   Grok OAuth/model-catalog wave (2026-10-21): 793 -> 795 (+2):
     #     +2 grok_auth device/token imports are bound lazily by the provider.
+    #   Maki auto-safe worker dispatch (2026-12-03): 1413 -> 1414 (+1):
+    #     +1 ``permissions/broker.py`` binds
+    #        resident.runtime.allows_auto_safe_dispatch only when an auto-safe
+    #        Maki turn considers worker dispatch.
     #   Procedure: this number may only move with a delta table like the above
     # in this comment; silent growth fails the suite by design.
     total = sum(_deferred_import_count(p) for p in ROOT.rglob("*.py"))
