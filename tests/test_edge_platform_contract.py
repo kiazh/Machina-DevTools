@@ -71,3 +71,67 @@ def test_generated_contract_is_current():
         timeout=30,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_policy_rules_have_a_live_operator_surface():
+    registry = _text("machina/gateway/features/__init__.py")
+    assert '"policy.list": policy_list' in registry
+    mode = _text("ui/src/features/mode.ts")
+    assert '"policy.list"' in mode
+    assert "policy_rules" in _text("machina/core/config.py")
+
+
+@pytest.mark.asyncio
+async def test_deny_rule_blocks_the_live_broker(tmp_path, monkeypatch):
+    from machina.core.config import config
+    from machina.permissions.broker import (
+        ApprovalDenied,
+        permission_broker,
+        set_approval_handler,
+    )
+    from machina.permissions.policy import build_request
+
+    set_approval_handler(None)
+    monkeypatch.setattr(
+        config,
+        "policy_rules",
+        [{"action": "process.exec", "resource": "git status *", "effect": "deny"}],
+    )
+    request = build_request(
+        operation="process.exec",
+        argv=["git", "status", "--short"],
+        cwd=str(tmp_path),
+        workspace=str(tmp_path),
+        mode="ask",
+    )
+
+    with pytest.raises(ApprovalDenied, match="denied by policy"):
+        await permission_broker.guard(request)
+
+
+@pytest.mark.asyncio
+async def test_allow_rule_cannot_cover_a_derived_risk_capability(tmp_path, monkeypatch):
+    from machina.core.config import config
+    from machina.permissions.broker import (
+        NeedsApproval,
+        permission_broker,
+        set_approval_handler,
+    )
+    from machina.permissions.policy import build_request
+
+    set_approval_handler(None)
+    monkeypatch.setattr(
+        config,
+        "policy_rules",
+        [{"action": "process.exec", "resource": "*", "effect": "allow"}],
+    )
+    request = build_request(
+        operation="process.exec",
+        argv=["rm", "-rf", "build"],
+        cwd=str(tmp_path),
+        workspace=str(tmp_path),
+        mode="ask",
+    )
+
+    with pytest.raises(NeedsApproval):
+        await permission_broker.guard(request)
