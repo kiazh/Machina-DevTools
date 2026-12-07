@@ -79,7 +79,11 @@ class TestLLMChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -158,7 +162,11 @@ class TestLLMChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -193,7 +201,11 @@ class TestLLMChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -228,7 +240,11 @@ class TestLLMChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -269,7 +285,11 @@ class TestLLMChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -311,7 +331,11 @@ class TestLLMChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -352,7 +376,11 @@ class TestLLMChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -445,7 +473,11 @@ class TestToolChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -513,7 +545,11 @@ class TestToolChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -601,7 +637,11 @@ class TestToolChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -667,7 +707,11 @@ class TestToolChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -725,7 +769,11 @@ class TestContextChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 # Simulate context overflow by returning huge context
@@ -775,7 +823,11 @@ class TestContextChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 # Return corrupted context
@@ -864,7 +916,11 @@ class TestDatabaseChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 # The real seam: the run path flushes via add_chunks_batch.
                 # Snapshot each offered batch (the live pending list is cleared
                 # after success, so a stored reference would not prove what was
@@ -928,7 +984,11 @@ class TestDatabaseChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunks_batch = AsyncMock(side_effect=slow_add_chunks_batch)
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
                 mock_cm.get_recent_context = AsyncMock(return_value=[])
@@ -971,7 +1031,11 @@ class TestDatabaseChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 # The real seam: every batch flush fails with pool exhaustion.
                 mock_cm.add_chunks_batch = AsyncMock(side_effect=Exception("Pool exhausted"))
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1021,7 +1085,11 @@ class TestStreamingChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1072,7 +1140,11 @@ class TestStreamingChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1124,7 +1196,11 @@ class TestConcurrentChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1196,7 +1272,11 @@ class TestConcurrentChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1309,7 +1389,11 @@ class TestRecoveryChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1375,7 +1459,11 @@ class TestRecoveryChaos:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1394,7 +1482,9 @@ class TestRecoveryChaos:
                     response = await agent.run(mock_session.id, "test", verbose=False)
 
                     # Terminates on the model's final answer, not on a cap.
+                    # Repeated failures are surfaced as reflection nudges, not
+                    # as a self-terminating loop guard.
                     assert response is not None
-                    assert "repeated identical tool action" in response.content.lower()
-                    assert response.outcome == "failed"
+                    assert response.content == "gave up gracefully"
+                    assert response.outcome == "completed"
                     assert response.iterations == 4

@@ -97,7 +97,6 @@ async def sse_env(db_pool, monkeypatch):
     monkeypatch.setattr("machina.core.context.db", db_pool)
     monkeypatch.setattr("machina.core.scheduler.db", db_pool)
     monkeypatch.setattr("machina.core.usage.db", db_pool)
-    monkeypatch.setattr("machina.resident.store.db", db_pool)
     monkeypatch.setenv("MACHINA_API_KEY", "r4-sse-token")
     import machina.services as services
 

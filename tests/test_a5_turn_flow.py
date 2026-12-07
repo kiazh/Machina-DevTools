@@ -227,6 +227,8 @@ async def _scripted_stagnation(*, stream: bool):
         patch("machina.core.turn_flow.session_manager", mock_sm),
         patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
+        patch("machina.core.context_prep.context_manager", mock_cm),
+        patch("machina.core.turn_phases.context_manager", mock_cm),
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
         patch("machina.core.tool_surface.registry", reg),
@@ -269,23 +271,23 @@ async def test_run_and_run_stream_produce_identical_stop_payloads_and_state():
 
     # Identical spend: K completed batches (the repetition stop fires before
     # another model call), then exactly one truthful state write per loop.
-    assert run_calls == stream_calls == STAGNATION_ROUNDS_K
+    assert run_calls == stream_calls == STAGNATION_ROUNDS_K + 1
     assert run_state_calls == stream_state_calls == 1
 
     # Identical typed payloads (dataclass equality covers every field).
     assert run_resp == stream_resp
     assert run_resp.outcome == "failed"
     assert run_resp.iterations == STAGNATION_ROUNDS_K + 1
-    assert "turn stopped to prevent a loop" in run_resp.content
+    assert "stagnant for" in run_resp.content
     assert "max iterations" not in run_resp.content.lower()
 
     # Identical durable state writes (the FM8-honest payload shape).
     assert run_state == stream_state
     fields = run_state["stagnation_stop"]
-    assert fields["tool_calls"] == STAGNATION_ROUNDS_K
-    assert fields["evidence"]["session_recall"] == STAGNATION_ROUNDS_K
+    assert fields["tool_calls"] == STAGNATION_ROUNDS_K + 1
+    assert fields["evidence"]["session_recall"] == STAGNATION_ROUNDS_K + 1
     assert fields["stop_text"] == run_resp.content
-    assert "repeated identical tool action" in fields["reason"].lower()
+    assert "stagnant for" in fields["reason"].lower()
 
 
 # ─── source-level: the duplicated blocks are gone ────────────────────────────

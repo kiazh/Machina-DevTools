@@ -225,11 +225,13 @@ async def drain_optimization_shadow_tasks():
 
 
 @pytest_asyncio.fixture
-async def db_pool():
+async def db_pool(monkeypatch):
     """A real test database, configured via MACHINA_TEST_DATABASE_URL.
 
     Skips the test when no test database is configured. Never hardcode
-    credentials here.
+    credentials here. Provider accounting runs through ``usage.db`` on every
+    model call, so bind it to the same disposable database; individual tests
+    can still override the handle to exercise an unavailable ledger.
     """
     dsn = os.environ.get("MACHINA_TEST_DATABASE_URL")
     if not dsn:
@@ -239,6 +241,7 @@ async def db_pool():
     test_db = Database(dsn=dsn)
     await test_db.connect()
     await test_db.initialize_schema()
+    monkeypatch.setattr("machina.core.usage.db", test_db)
     yield test_db
     await test_db.close()
 

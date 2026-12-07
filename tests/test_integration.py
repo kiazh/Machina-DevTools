@@ -176,7 +176,11 @@ class TestAgentWithRealTools:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -246,7 +250,11 @@ class TestAgentWithRealTools:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -310,7 +318,11 @@ class TestAgentWithRealTools:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -365,7 +377,11 @@ class TestAgentWithRealTools:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -449,7 +465,11 @@ class TestAgentWithRealTools:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -501,7 +521,11 @@ class TestAgentWithMockedDB:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -540,6 +564,7 @@ class TestAgentWithMockedDB:
 
             with (
                 patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.turn_phases.context_manager", mock_cm),
                 patch("machina.core.context_prep.context_manager", mock_cm),
             ):
                 mock_cm.add_chunk = AsyncMock()
@@ -581,7 +606,11 @@ class TestAgentWithMockedDB:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -723,19 +752,8 @@ class TestSessionContextIntegration:
             tokens = await context_manager.get_token_usage(session_id)
             assert tokens == 150
 
-            # Delete chunks (transactional double, same pattern as the
-            # comprehensive twin: R4-096 removed the production test-double
-            # branch, so the mock must drive acquire/transaction — acquire is a
-            # sync call returning an async CM, hence MagicMock here).
-            connection = MagicMock()
-            connection.execute = AsyncMock(side_effect=["DELETE 5", "DELETE 1"])
-            connection.fetchval = AsyncMock(return_value=True)
-            connection.transaction = MagicMock()
-            mock_db.acquire = MagicMock()
-            mock_db.acquire.return_value.__aenter__.return_value = connection
-            mock_db.acquire.return_value.__aexit__ = AsyncMock(return_value=False)
-            count = await context_manager.delete_chunks(session_id)
-            assert count == 5
+            # The session-level delete API was removed with the disconnected
+            # context sweep; retention now runs through eviction/replacement.
 
     async def test_context_batch_insert(self):
         """Test batch insert of context chunks."""
@@ -957,7 +975,11 @@ class TestFullFlowIntegration:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1005,7 +1027,11 @@ class TestFullFlowIntegration:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1053,7 +1079,11 @@ class TestFullFlowIntegration:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1244,10 +1274,6 @@ class TestRealDatabase:
             # Get token usage
             tokens = await context_manager.get_token_usage(session_id)
             assert tokens >= 5
-
-            # Delete chunks
-            count = await context_manager.delete_chunks(session_id)
-            assert count >= 1
 
         finally:
             await db.close()

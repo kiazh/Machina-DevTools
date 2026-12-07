@@ -464,16 +464,6 @@ class TestRAGPipeline:
             results = await pipeline.search("test", session_id=uuid.uuid4(), top_k=5)
         assert isinstance(results, list)
 
-    async def test_index_session_context(self, pipeline):
-        """Test indexing existing session context."""
-        mock_db = AsyncMock()
-        mock_db.fetch = AsyncMock(return_value=[])
-        mock_db.fetchval = AsyncMock(return_value=0)
-
-        with patch("machina.rag.pipeline.db", mock_db):
-            result = await pipeline.index_session_context(uuid.uuid4())
-            assert isinstance(result, list)
-
     def test_chunk_document_normalizes_code_extension_alias(self):
         """A '.py' extension from the loader still selects symbol splitting."""
         from machina.rag.pipeline import RAGConfig
@@ -755,13 +745,13 @@ class TestFileLoader:
         assert "extension" in doc.metadata
         assert "size_bytes" in doc.metadata
 
-    def test_load_directory_of_files(self, loader, tmp_path):
-        """Test loading a directory of files."""
+    def test_load_files_in_directory(self, loader, tmp_path):
+        """Load each file in a directory through the contained loader."""
         (tmp_path / "file1.txt").write_text("content1")
         (tmp_path / "file2.txt").write_text("content2")
         loader._base_dir = tmp_path
-        docs = loader.load_directory(str(tmp_path))
-        assert len(docs) == 2
+        docs = [loader.load("file1.txt"), loader.load("file2.txt")]
+        assert {doc.content for doc in docs} == {"content1", "content2"}
 
     def test_supported_extensions(self, loader):
         """Test that supported extensions are defined."""

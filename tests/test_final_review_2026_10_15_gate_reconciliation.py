@@ -56,7 +56,11 @@ async def test_failed_flush_batch_is_retained_and_retried_at_turn_close():
     ):
         mock_sm.get = AsyncMock(return_value=session)
         mock_sm.update_activity = AsyncMock()
-        with patch("machina.core.agent.context_manager") as mock_cm:
+        with (
+            patch("machina.core.agent.context_manager") as mock_cm,
+            patch("machina.core.context_prep.context_manager", mock_cm),
+            patch("machina.core.turn_phases.context_manager", mock_cm),
+        ):
             batches: list[list[dict]] = []
 
             async def _flush(chunks):

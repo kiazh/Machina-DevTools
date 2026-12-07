@@ -3,8 +3,6 @@
 RED before fix:
 - m4: eviction token totals counted documents while candidates excluded
   them, so document tokens caused over-eviction of conversational chunks.
-- m5: delete_chunks ran the chunk DELETE and image-cache DELETE as two
-  independent statements (partial wipe on failure).
 - n7: search_by_embedding applied the threshold after LIMIT, so it could
   return fewer than top_k even when qualifying rows existed.
 - n8: a query that yields no tsquery terms (e.g. non-ASCII only) was
@@ -57,44 +55,6 @@ async def test_eviction_totals_exclude_documents(monkeypatch):
 
     evicted = await ContextManager().evict_old_chunks(session, max_tokens=20)
     assert evicted == 0, "documents must be excluded from the eviction budget"
-
-
-async def test_delete_chunks_is_single_transaction(monkeypatch):
-    """m5: both deletes run on one connection inside one transaction."""
-    from machina.core import context
-
-    database = MagicMock()
-    connection = MagicMock()
-    connection.execute = AsyncMock(side_effect=["DELETE 3", "DELETE 1"])
-    connection.fetchval = AsyncMock(return_value=True)
-    connection.transaction = MagicMock()
-    database.acquire.return_value.__aenter__.return_value = connection
-    monkeypatch.setattr(context, "db", database)
-
-    count = await ContextManager().delete_chunks(uuid.uuid4())
-    assert count == 3
-    assert connection.transaction.call_count == 1
-    statements = [call.args[0] for call in connection.execute.await_args_list]
-    assert any("DELETE FROM context_chunks" in s for s in statements)
-    assert any("DELETE FROM session_image_context" in s for s in statements)
-
-
-async def test_delete_chunks_missing_image_table_skips_second_delete(monkeypatch):
-    """m5: an unmigrated database wipes chunks without aborting the tx."""
-    from machina.core import context
-
-    database = MagicMock()
-    connection = MagicMock()
-    connection.execute = AsyncMock(return_value="DELETE 2")
-    connection.fetchval = AsyncMock(return_value=False)
-    connection.transaction = MagicMock()
-    database.acquire.return_value.__aenter__.return_value = connection
-    monkeypatch.setattr(context, "db", database)
-
-    count = await ContextManager().delete_chunks(uuid.uuid4())
-    assert count == 2
-    statements = [call.args[0] for call in connection.execute.await_args_list]
-    assert not any("session_image_context" in s for s in statements)
 
 
 async def test_search_by_embedding_filters_threshold_in_sql(monkeypatch):

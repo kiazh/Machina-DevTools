@@ -95,10 +95,12 @@ def _tool_response(name: str, args: dict, call_id: str = "call-1") -> LLMRespons
 
 
 def _assert_state_write(state, expected_rounds: int) -> None:
-    assert state["tool_calls"] == expected_rounds
-    assert state["evidence"]["session_recall"] == expected_rounds
-    assert "repeated identical tool action" in state["reason"].lower()
-    assert "turn stopped to prevent a loop" in state["stop_text"].lower()
+    # The first recall round is new coverage; the stop lands after K stagnant
+    # rounds, so the truthful count is K + 1.
+    assert state["tool_calls"] == expected_rounds + 1
+    assert state["evidence"]["session_recall"] == expected_rounds + 1
+    assert "stagnant for" in state["reason"].lower()
+    assert "stopped after" in state["stop_text"].lower()
     assert "max iterations" not in state["stop_text"].lower()
 
 
@@ -131,6 +133,8 @@ async def test_stagnation_stop_is_session_state_not_context_chunk():
         patch("machina.core.turn_flow.session_manager", mock_sm),
         patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
+        patch("machina.core.context_prep.context_manager", mock_cm),
+        patch("machina.core.turn_phases.context_manager", mock_cm),
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
         patch("machina.core.tool_surface.registry", reg),
@@ -180,6 +184,8 @@ async def test_stream_stagnation_stop_is_session_state_not_context_chunk():
         patch("machina.core.turn_flow.session_manager", mock_sm),
         patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
+        patch("machina.core.context_prep.context_manager", mock_cm),
+        patch("machina.core.turn_phases.context_manager", mock_cm),
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
         patch("machina.core.tool_surface.registry", reg),
@@ -372,6 +378,8 @@ async def test_run_and_run_stream_call_the_same_wiring_helpers(monkeypatch):
         patch("machina.core.turn_flow.session_manager", mock_sm),
         patch("machina.core.react_terminals.session_manager", mock_sm),
         patch("machina.core.agent.context_manager") as mock_cm,
+        patch("machina.core.context_prep.context_manager", mock_cm),
+        patch("machina.core.turn_phases.context_manager", mock_cm),
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
         patch("machina.core.tool_surface.registry", reg),
@@ -394,6 +402,8 @@ async def test_run_and_run_stream_call_the_same_wiring_helpers(monkeypatch):
         patch("machina.core.turn_flow.session_manager", mock_sm2),
         patch("machina.core.react_terminals.session_manager", mock_sm2),
         patch("machina.core.agent.context_manager") as mock_cm2,
+        patch("machina.core.context_prep.context_manager", mock_cm2),
+        patch("machina.core.turn_phases.context_manager", mock_cm2),
         patch("machina.core.agent.registry", reg),
         patch("machina.core.tool_batch.registry", reg),
         patch("machina.core.tool_surface.registry", reg),

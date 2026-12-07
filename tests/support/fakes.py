@@ -110,6 +110,14 @@ class VerifiedStore:
             "summary_view": f"verified summary for {handle}",
         }
 
+    async def lookup_many(self, handles, *, session_id):
+        views = {}
+        for handle in handles:
+            view = await self.lookup(handle, session_id=session_id, agent_id="")
+            if view is not None:
+                views[str(handle)] = view
+        return views
+
 
 class VerifiedLookupOnly:
     """Verified lookup for handles it was never asked to retain (corpus ids)."""
@@ -126,3 +134,10 @@ class VerifiedLookupOnly:
             "revision": f"rev-{handle}",
             "summary_view": f"verified summary for {handle}",
         }
+
+    async def lookup_many(self, handles, *, session_id):
+        views = {}
+        for handle in handles:
+            view = await self.lookup(handle, session_id=session_id, agent_id="")
+            views[str(handle)] = view
+        return views

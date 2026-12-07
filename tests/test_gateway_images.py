@@ -540,17 +540,6 @@ async def test_corrupt_cache_without_legacy_chunks_returns_empty(image_gateway, 
     )
 
 
-async def test_explicit_chunk_wipe_clears_latest_image_cache(image_gateway, db_pool):
-    harness, sid, _provider = image_gateway
-    session_id = uuid.UUID(sid)
-    await context_manager.add_chunk(
-        session_id, "harness", "user_message", {"content": "pic", "images": [png()]}
-    )
-    assert await context_manager.get_latest_images(session_id, "harness") == [png()]
-    await context_manager.delete_chunks(session_id)
-    assert await context_manager.get_latest_images(session_id, "harness") == []
-
-
 async def test_image_cache_sql_bound_matches_application_constant():
     import re
     from pathlib import Path

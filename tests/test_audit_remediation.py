@@ -987,8 +987,9 @@ async def test_014_015_fenced_replace_aborts_stale(db_pool, monkeypatch):
             )
         assert len(await context_manager.get_all_chunks(session.id)) == 2
         # Stale snapshot (one input vanished) aborts instead of
-        # double-inserting.
-        await context_manager.delete_chunks(session.id)
+        # double-inserting. The session-level delete API was removed with the
+        # disconnected context sweep, so clear the rows directly for this setup.
+        await db_pool.execute("DELETE FROM context_chunks WHERE session_id = $1", session.id)
         await context_manager.add_chunk(
             session_id=session.id,
             agent_id="h",

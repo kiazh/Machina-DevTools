@@ -130,7 +130,6 @@ async def timeout_env(db_pool, tmp_path, monkeypatch):
     monkeypatch.setattr("machina.core.context.db", db_pool)
     monkeypatch.setattr("machina.core.scheduler.db", db_pool)
     monkeypatch.setattr("machina.core.usage.db", db_pool)
-    monkeypatch.setattr("machina.resident.store.db", db_pool)
     monkeypatch.setenv("MACHINA_API_KEY", "r4-019-token")
     from machina.core.config import config
 

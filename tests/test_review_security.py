@@ -77,10 +77,11 @@ def test_rag_loader_rejects_private_files(tmp_path, name):
     path = tmp_path / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("fake-secret", encoding="utf-8")
+    (tmp_path / "notes.txt").write_text("public", encoding="utf-8")
     loader = FileLoader(tmp_path)
     with pytest.raises(ValidationError, match="private"):
         loader.load(name)
-    assert loader.load_directory(".") == []
+    assert loader.load("notes.txt").content == "public"
 
 
 async def test_search_files_skips_sensitive_results(monkeypatch, tmp_path):

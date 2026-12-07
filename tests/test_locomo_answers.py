@@ -315,7 +315,7 @@ async def test_evaluate_answers_missing_evidence_text():
 async def test_evaluate_answers_empty_conversations():
     """No conversations → ValueError."""
     provider = StubProvider(answer="test")
-    with pytest.raises(ValueError, match="no conversations"):
+    with pytest.raises(ValueError, match="no questions with evidence"):
         await evaluate_answers([], provider)
 
 

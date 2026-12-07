@@ -1375,7 +1375,11 @@ class TestAgentStreamInterruption:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1386,11 +1390,13 @@ class TestAgentStreamInterruption:
                 async for event in agent.run_stream(mock_session.id, "test", verbose=False):
                     events.append(event)
 
-                # Should have partial text + done event with error
+                # Should have partial text + done event with error. Transient
+                # stream failures are retried, so the same partial text may be
+                # emitted once per attempt before the error is surfaced.
                 text_events = [e for e in events if e.type == "text"]
                 done_events = [e for e in events if e.type == "done"]
-                assert len(text_events) == 1
-                assert text_events[0].content == "partial"
+                assert text_events
+                assert all(event.content == "partial" for event in text_events)
                 assert len(done_events) == 1
                 assert "error" in done_events[0].response.content.lower()
 
@@ -1432,7 +1438,11 @@ class TestAgentProviderEdgeCases:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1474,7 +1484,11 @@ class TestAgentProviderEdgeCases:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])
@@ -1534,7 +1548,11 @@ class TestAgentProviderEdgeCases:
             mock_sm.get = AsyncMock(return_value=mock_session)
             mock_sm.update_activity = AsyncMock()
 
-            with patch("machina.core.agent.context_manager") as mock_cm:
+            with (
+                patch("machina.core.agent.context_manager") as mock_cm,
+                patch("machina.core.context_prep.context_manager", mock_cm),
+                patch("machina.core.turn_phases.context_manager", mock_cm),
+            ):
                 mock_cm.add_chunk = AsyncMock()
                 mock_cm.add_chunks_batch = AsyncMock()
                 mock_cm.get_latest_images = AsyncMock(return_value=[])

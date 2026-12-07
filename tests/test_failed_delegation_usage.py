@@ -224,12 +224,6 @@ async def test_failed_child_spend_is_accounted_without_implicit_turn_cutoff(
     monkeypatch.setattr(agent, "_prepare_context", AsyncMock(return_value=(parent, [])))
     monkeypatch.setattr(agent, "_flush_pending_chunks", AsyncMock())
     monkeypatch.setattr("machina.core.session.session_manager.update_activity", AsyncMock())
-    monkeypatch.setattr(
-        "machina.resident.runtime.is_coordinator", AsyncMock(return_value=False)
-    )
-    monkeypatch.setattr(
-        "machina.resident.runtime.worker_runtime", AsyncMock(return_value=None)
-    )
     monkeypatch.setattr(agent, "_schedule_memory_consolidation", lambda *_: None)
     monkeypatch.setattr(agent, "_schedule_learning_review", lambda *_: None)
     monkeypatch.setattr(permission_broker, "guard", AsyncMock())

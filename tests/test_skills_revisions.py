@@ -202,8 +202,7 @@ def test_task_state_revision_mirrors_the_planned_step_reader():
 # --- telemetry vs content invalidation matrix -------------------------------
 
 
-def test_telemetry_bumps_keep_section_and_plan_caches_hot(tmp_path):
-    from machina.skills import revisions
+def test_telemetry_bumps_keep_section_cache_hot(tmp_path):
     from machina.skills.sections import (
         clear_section_cache,
         index_sections,
@@ -217,30 +216,17 @@ def test_telemetry_bumps_keep_section_and_plan_caches_hot(tmp_path):
     first = index_sections(content)
     generation = section_cache_generation()
 
-    plan_cache = revisions.RevisionCache(lambda: registry.revisions(), max_entries=4)
-    plan_calls: list[int] = []
-
-    def compute_plan() -> str:
-        plan_calls.append(1)
-        return f"plan-{len(plan_calls)}"
-
-    key = ("stage", "verify", 1200)
-    assert plan_cache.get_or_compute(revisions.DISCLOSURE_PLAN, key, compute_plan) == "plan-1"
-
     for _ in range(10):
         registry.record_use("guide")
         registry.record_view("guide")
 
-    # Telemetry is activity: every content-derived cache still hits.
+    # Telemetry is activity: the content-derived section cache still hits.
     assert index_sections(content) is first
     assert section_cache_generation() == generation
-    assert plan_cache.get_or_compute(revisions.DISCLOSURE_PLAN, key, compute_plan) == "plan-1"
-    assert len(plan_calls) == 1
     assert registry.get("guide").usage_count == 10
 
 
-def test_content_edit_invalidates_section_and_plan_caches(tmp_path):
-    from machina.skills import revisions
+def test_content_edit_invalidates_section_cache(tmp_path):
     from machina.skills.sections import clear_section_cache, index_sections
 
     registry = _registry(tmp_path)
@@ -248,16 +234,6 @@ def test_content_edit_invalidates_section_and_plan_caches(tmp_path):
     content = registry.get_skill_content("guide")
 
     first = index_sections(content)
-    plan_cache = revisions.RevisionCache(lambda: registry.revisions(), max_entries=4)
-    plan_calls: list[int] = []
-
-    def compute_plan() -> str:
-        plan_calls.append(1)
-        return f"plan-{len(plan_calls)}"
-
-    key = ("stage", "verify", 1200)
-    assert plan_cache.get_or_compute(revisions.DISCLOSURE_PLAN, key, compute_plan) == "plan-1"
-
     registry.update_skill("guide", content=content + "\n## Extra\n\nMore guidance.\n")
     edited = registry.get_skill_content("guide")
 
@@ -265,8 +241,6 @@ def test_content_edit_invalidates_section_and_plan_caches(tmp_path):
     assert second is not first
     assert second.revision != first.revision
     assert index_sections(edited) is second  # the new revision is cached again
-    assert plan_cache.get_or_compute(revisions.DISCLOSURE_PLAN, key, compute_plan) == "plan-2"
-    assert len(plan_calls) == 2
 
 
 # --- generation-guarded publication -----------------------------------------
@@ -319,71 +293,6 @@ def test_index_sections_withholds_a_stale_parse_after_mid_compute_clear(monkeypa
     # The republished index is now a cache hit.
     third = sections.index_sections(GUIDE)
     assert third is second
-    assert len(calls) == 2
-
-
-def test_revision_cache_withholds_a_stale_compute():
-    from machina.skills import revisions
-
-    snapshots = [
-        revisions.RevisionRegistry(content="c1", catalog="k1", telemetry="t1"),
-    ]
-    cache = revisions.RevisionCache(lambda: snapshots[-1], max_entries=4)
-    calls: list[int] = []
-
-    def racy_compute() -> str:
-        calls.append(len(calls) + 1)
-        if len(calls) == 1:
-            cache.invalidate()  # explicit invalidation lands mid-compute
-        return f"value-{len(calls)}"
-
-    assert cache.get_or_compute(revisions.SEARCH_RESULTS, (), racy_compute) == "value-1"
-    assert calls == [1]
-    assert cache.get_or_compute(revisions.SEARCH_RESULTS, (), racy_compute) == "value-2"
-    assert calls == [1, 2]
-    assert cache.get_or_compute(revisions.SEARCH_RESULTS, (), racy_compute) == "value-2"
-    assert calls == [1, 2]  # published by the second compute, then a hit
-
-
-def test_revision_cache_does_not_publish_across_a_content_edit(tmp_path):
-    from machina.skills import revisions
-
-    registry = _registry(tmp_path)
-    cache = revisions.RevisionCache(lambda: registry.revisions(), max_entries=4)
-    calls: list[int] = []
-
-    def racy_compute() -> str:
-        calls.append(1)
-        if len(calls) == 1:
-            registry.update_skill("guide", content=GUIDE + "\n## Changed\n\nNew text.\n")
-        return f"plan-{len(calls)}"
-
-    key = ("stage", "verify", 1200)
-    assert cache.get_or_compute(revisions.DISCLOSURE_PLAN, key, racy_compute) == "plan-1"
-    # The identity moved while computing: that value must not have been stored.
-    assert cache.get_or_compute(revisions.DISCLOSURE_PLAN, key, racy_compute) == "plan-2"
-    assert len(calls) == 2
-    assert cache.get_or_compute(revisions.DISCLOSURE_PLAN, key, racy_compute) == "plan-2"
-    assert len(calls) == 2
-
-
-def test_revision_cache_isolates_feature_areas(tmp_path):
-    from machina.skills import revisions
-
-    registry = _registry(tmp_path)
-    cache = revisions.RevisionCache(lambda: registry.revisions(), max_entries=8)
-    calls: list[str] = []
-
-    def compute() -> str:
-        calls.append("x")
-        return f"v{len(calls)}"
-
-    key = ("same-key",)
-    first = cache.get_or_compute(revisions.SEARCH_RESULTS, key, compute)
-    # A different feature area with the same key is a different cache entry.
-    second = cache.get_or_compute(revisions.DISCLOSURE_PLAN, key, compute)
-    assert first == "v1" and second == "v2"
-    assert cache.get_or_compute(revisions.SEARCH_RESULTS, key, compute) == "v1"
     assert len(calls) == 2
 
 

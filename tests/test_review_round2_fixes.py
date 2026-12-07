@@ -166,13 +166,6 @@ class TestParseCommandCount:
             assert isinstance(result, int)
             assert result >= 0
 
-    def test_context_delete_chunks_uses_helper(self):
-        from machina.core import context as ctx_mod
-
-        src = inspect.getsource(ctx_mod.ContextManager.delete_chunks)
-        assert "parse_command_count" in src
-        assert "split()[-1]" not in src
-
     def test_session_delete_uses_helper(self):
         from machina.core import session as sess_mod
 

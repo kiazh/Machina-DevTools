@@ -478,12 +478,9 @@ def test_sibling_markdown_injection_invalidates_skill(tmp_path):
     assert any("safety scan" in item["reason"] for item in plan.invalid_skills)
 
 
-def test_staging_key_sanitizes_names_and_prune_caps_entries(tmp_path, monkeypatch):
-    from machina.skills.repo_install import _prune_staging, _staging_key
+def test_prune_staging_caps_entries(tmp_path):
+    from machina.skills.repo_install import _prune_staging
 
-    key = _staging_key(parse_repo_url("https://github.com/my_org/my.repo"), "a" * 40)
-    assert key.startswith("my-org-my-repo-") and len(key) < 170
-    assert key.endswith("a" * 40)
     root = tmp_path / "staging"
     root.mkdir()
     for index in range(12):
