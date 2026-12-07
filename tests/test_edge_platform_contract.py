@@ -44,7 +44,11 @@ async def test_contract_gateway_reports_profiles_and_events(monkeypatch):
     assert payload["profile"]["name"] == "server"
     assert {"local", "server"} == set(payload["profiles"])
     assert "session.prompt" in payload["coreOperations"]
-    assert "session.text.delta" in payload["events"]
+    events = set(payload["events"])
+    # Compatibility window: main still advertises the aspirational session.*
+    # vocabulary, while the event-contract slice reports the live protocol
+    # names. Accept both until that slice lands, then tighten this pin.
+    assert {"message.delta", "session.text.delta"} & events
 
 
 def test_slash_command_surface_has_no_legacy_aliases():
