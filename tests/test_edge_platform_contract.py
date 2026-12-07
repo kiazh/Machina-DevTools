@@ -12,6 +12,22 @@ import pytest
 REPO = Path(os.environ.get("MACHINA_REPO", Path(__file__).resolve().parents[1]))
 
 
+@pytest.fixture(autouse=True)
+def _memory_permission_store(monkeypatch):
+    """Keep broker tests off the shared database pool.
+
+    These conformance tests exercise authorization, not storage. A real pool
+    created here would bind to this test's event loop and break later DB
+    suites that run on their own loops.
+    """
+    from machina.permissions import store
+
+    async def _no_db():
+        return None
+
+    monkeypatch.setattr(store, "_db", _no_db)
+
+
 def _text(relative: str) -> str:
     return (REPO / relative).read_text(encoding="utf-8")
 
