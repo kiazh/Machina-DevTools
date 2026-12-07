@@ -17,7 +17,8 @@ def _text(relative: str) -> str:
 
 
 @pytest.mark.asyncio
-async def test_contract_gateway_reports_profiles_and_events():
+async def test_contract_gateway_reports_profiles_and_events(monkeypatch):
+    monkeypatch.setenv("MACHINA_PROFILE", "server")
     from machina.gateway.features.platform_feature import platform_contract
     from machina.platform.contract import CONTRACT_VERSION
 
