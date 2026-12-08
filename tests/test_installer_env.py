@@ -10,6 +10,7 @@ the brew-URL regression fails against the pre-fix logic).
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import pty
 import select
@@ -19,15 +20,16 @@ import subprocess
 import sys
 import termios
 import time
-from io import StringIO
 from pathlib import Path
 
 import pytest
 from dotenv import dotenv_values
 
-REPO = Path(__file__).resolve().parents[1]
-DEFAULT_LIB = REPO / "tools" / "install-helpers.sh"
-INSTALL_SH = REPO / "install.sh"
+from tests.support.repo_paths import repo_path, repo_root
+
+REPO = repo_root()
+DEFAULT_LIB = repo_path("tools/install-helpers.sh")
+INSTALL_SH = repo_path("install.sh")
 
 PRELUDE = """set -euo pipefail
 LIB_PATH="${MACHINA_INSTALL_LIB:-__LIB__}"
@@ -133,25 +135,21 @@ def test_install_progress_preserves_failure_output_and_status(tmp_path):
     assert "package-failed" in proc.stderr
 
 
-def test_installer_next_steps_put_setup_before_launch_and_report_init_state(tmp_path):
-    ready = run_bash("installer_next_steps ready /checkout/README.md", cwd=tmp_path)
-    assert ready.returncode == 0, ready.stderr
-    assert "initialized automatically" in ready.stdout
-    assert (
-        ready.stdout.index("machina setup")
-        < ready.stdout.index("machina doctor")
-        < ready.stdout.index("machina chat")
-    )
-    assert "If setup changes DATABASE_URL, run machina init again" in ready.stdout
+def test_installer_next_steps_are_one_action_for_incomplete_installs(tmp_path):
+    skipped = run_bash("installer_next_steps skipped /checkout/README.md", cwd=tmp_path)
+    assert skipped.returncode == 0, skipped.stderr
+    assert skipped.stdout.count("Next action") == 1
+    assert "machina init" in skipped.stdout
+    assert "machina setup" not in skipped.stdout
+    assert "machina doctor" not in skipped.stdout
+    assert "machina chat" not in skipped.stdout
 
     failed = run_bash("installer_next_steps failed /checkout/README.md", cwd=tmp_path)
     assert failed.returncode == 0, failed.stderr
-    assert (
-        failed.stdout.index("machina setup")
-        < failed.stdout.index("machina init")
-        < failed.stdout.index("machina chat")
-    )
-    assert "not ready" in failed.stdout
+    assert failed.stdout.count("Next action") == 1
+    assert "re-run this installer" in failed.stdout
+    assert "machina setup" not in failed.stdout
+    assert "machina doctor" not in failed.stdout
 
 
 # ─── resolve_env_file ────────────────────────────────────────────────────────
@@ -553,142 +551,180 @@ def tmp_bin(tmp_path):
     return bindir
 
 
-# ─── real start_brew_db / start_docker_db with stubbed commands ──────────────
+# ─── native PostgreSQL helper (no brew shell path) ───────────────────────────
 
 
-def _brew_harness(tmp_path):
-    """Fake brew/pg tree; returns (bindir, pg_bin). git/make fail fast."""
+def _native_harness(tmp_path):
+    """Fake venv python that records the native-provisioning invocation."""
     bindir = tmp_path / "fakebin"
     bindir.mkdir(exist_ok=True)
-    for dead in ("git", "make"):
-        (bindir / dead).write_text("#!/usr/bin/env bash\nexit 1\n")
-        (bindir / dead).chmod(0o755)
-    pgbin = tmp_path / "fakebrew" / "bin"
-    pgbin.mkdir(parents=True, exist_ok=True)
-    (bindir / "brew").write_text(
+    log = tmp_path / "native.log"
+    fake_python = bindir / "python"
+    fake_python.write_text(
         "#!/usr/bin/env bash\n"
-        'echo "brew $*" >> "$BREW_LOG"\n'
-        'if [ "$1" = "--prefix" ]; then echo "$FAKEBREW"; exit 0; fi\n'
-        "exit 0\n"
+        'printf "%s\\n" "$@" > "$NATIVE_LOG"\n'
+        'exit "${NATIVE_RC:-0}"\n'
     )
-    (bindir / "brew").chmod(0o755)
-    share = tmp_path / "fakebrew" / "share" / "extension"
-    share.mkdir(parents=True, exist_ok=True)
-    (share / "vector.control").write_text("# fake\n")
-    (pgbin / "pg_isready").write_text("#!/usr/bin/env bash\nexit 0\n")
-    (pgbin / "pg_config").write_text(
-        "#!/usr/bin/env bash\n"
-        'if [ "$1" = "--sharedir" ]; then echo "$FAKEBREW/share"; exit 0; fi\n'
-        'echo "PostgreSQL 16.0"; exit 0\n'
-    )
-    (pgbin / "psql").write_text(
-        "#!/usr/bin/env bash\n"
-        'case "$*" in\n'
-        '  *pg_roles*) echo " $ROLE_EXISTS";;\n'
-        '  *pg_database*) echo " $DB_EXISTS";;\n'
-        '  *ALTER\\ USER*) echo "$@" >> "$ALTER_LOG"; exit ${PSQL_ALTER_RC:-0};;\n'
-        "  *CREATE\\ EXTENSION*) exit ${PSQL_EXT_RC:-0};;\n"
-        "esac\n"
-        "exit 0\n"
-    )
-    (pgbin / "createuser").write_text(
-        '#!/usr/bin/env bash\necho "createuser $*" >> "$BREW_LOG"\nexit ${CREATE_RC:-0}\n'
-    )
-    (pgbin / "createdb").write_text(
-        '#!/usr/bin/env bash\necho "createdb $*" >> "$BREW_LOG"\nexit ${CREATE_RC:-0}\n'
-    )
-    for name in ("pg_isready", "pg_config", "psql", "createuser", "createdb"):
-        (pgbin / name).chmod(0o755)
-    (bindir / "brew").chmod(0o755)
-    return bindir, pgbin
-
-
-def _brew_env(tmp_path, bindir, pgbin, env_file, **overrides):
-    env = {
-        "OS_FAMILY": "macos",
-        "USER": "testuser",
-        "ENV_FILE": str(env_file),
-        "FAKEBREW": str(tmp_path / "fakebrew"),
-        "BREW_LOG": str(tmp_path / "brew.log"),
-        "ALTER_LOG": str(tmp_path / "alter.log"),
-        "ROLE_EXISTS": "0",
-        "DB_EXISTS": "1",
-        "PATH": f"{bindir}:{pgbin}:/usr/bin:/bin",
-    }
-    env.update(overrides)
-    return env
-
-
-def _run_brew(tmp_path, env_content, **overrides):
-    bindir, pgbin = _brew_harness(tmp_path)
+    fake_python.chmod(0o755)
     workdir = tmp_path / "work"
     workdir.mkdir(exist_ok=True)
     env_file = workdir / ".env"
-    env_file.write_text(env_content)
-    before = env_file.read_bytes()
-    env = _brew_env(tmp_path, bindir, pgbin, env_file, **overrides)
+    env_file.write_text("DATABASE_URL=postgresql://postgres:postgres@localhost:5432/machina\n")
+    return bindir, log, workdir, env_file
+
+
+def _run_native(tmp_path, **overrides):
+    bindir, log, workdir, env_file = _native_harness(tmp_path)
+    env = {
+        "OS_FAMILY": "linux",
+        "VENV_PY": str(bindir / "python"),
+        "ENV_FILE": str(env_file),
+        "MACHINA_DB_MANAGE": "auto",
+        "NATIVE_LOG": str(log),
+    }
+    env.update(overrides)
     proc = run_bash(
-        "start_brew_db && echo BREW_RC=0 || echo BREW_RC=1",
+        "if start_native_db; then rc=0; else rc=$?; fi; "
+        "printf 'RC=%s MANAGE=%s\\n' \"$rc\" \"$MACHINA_DB_MANAGE\"",
         cwd=workdir,
         env=env,
-        timeout=60,
+        timeout=30,
     )
-    alter_log = tmp_path / "alter.log"
-    return (
-        proc,
-        env_file.read_text(),
-        before,
-        alter_log.read_text() if alter_log.exists() else "",
-    )
+    return proc, env_file, log
 
 
-def test_brew_custom_url_survives_new_role(tmp_path):
-    custom = "DATABASE_URL=postgresql://u:p@db.internal:5432/prod\nOTHER=1\n"
-    proc, after, _, _ = _run_brew(tmp_path, custom)
+def test_start_native_db_calls_python_helper_and_disables_docker_manage(tmp_path):
+    proc, env_file, log = _run_native(tmp_path)
     assert proc.returncode == 0, proc.stderr
-    assert "BREW_RC=0" in proc.stdout
-    assert "DATABASE_URL=postgresql://u:p@db.internal:5432/prod" in after.splitlines()
-    assert "OTHER=1" in after.splitlines()
-    assert "machina:" not in after
+    assert "RC=0 MANAGE=0" in proc.stdout
+    assert log.read_text().splitlines() == [
+        "-m",
+        "machina.db.native_provision",
+        "ensure",
+        "--env-file",
+        str(env_file),
+    ]
 
 
-def test_brew_default_url_gets_generated_credentials(tmp_path):
-    default = "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/machina\n"
-    proc, after, _, _ = _run_brew(tmp_path, default)
+def test_start_native_db_failure_keeps_docker_manage_and_env(tmp_path):
+    before = "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/machina\n"
+    proc, env_file, _log = _run_native(tmp_path, NATIVE_RC="1")
     assert proc.returncode == 0, proc.stderr
-    lines = [line for line in after.splitlines() if line.startswith("DATABASE_URL=")]
-    assert len(lines) == 1
-    assert dotenv_values(stream=StringIO(after))["DATABASE_URL"] == (
-        "postgresql://machina:0123456789abcdef0123456789abcdef@localhost:5432/machina"
+    assert "RC=1 MANAGE=auto" in proc.stdout
+    assert env_file.read_text() == before
+
+
+def test_start_native_db_refuses_unsupported_platforms(tmp_path):
+    proc, env_file, log = _run_native(tmp_path, OS_FAMILY="windows")
+    assert "RC=1 MANAGE=auto" in proc.stdout
+    assert not log.exists()
+    assert env_file.read_text() == (
+        "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/machina\n"
     )
 
 
-def test_brew_existing_role_keeps_password_and_url(tmp_path):
-    custom = "DATABASE_URL=postgresql://u:p@db.internal:5432/prod\n"
-    proc, after, _, alter = _run_brew(tmp_path, custom, ROLE_EXISTS="1")
-    assert proc.returncode == 0, proc.stderr
-    assert alter == "", "existing role password must never be reset"
-    assert "DATABASE_URL=postgresql://u:p@db.internal:5432/prod" in after.splitlines()
+def test_native_planner_classifies_custom_urls_and_fails_closed(tmp_path):
+    """The native helper owns classification; custom URLs are never rewritten."""
+    env = {**os.environ, "PYTHONPATH": str(REPO)}
+    for dsn, expected in (
+        ("postgresql://postgres:postgres@localhost:5432/machina", "default"),
+        ("postgresql://machina:secret@localhost:5432/machina", "loopback-machina"),
+        ("postgresql://u:p@db.internal:5432/prod", "custom"),
+    ):
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "machina.db.native_provision",
+                "plan",
+                "--dsn",
+                dsn,
+                "--json",
+            ],
+            cwd=str(tmp_path),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        payload = json.loads(proc.stdout)
+        assert payload["target"] == expected, payload
+        if expected == "custom":
+            assert payload["supported"] is False
+            assert payload["steps"]["install"] == []
 
-
-def test_brew_failure_leaves_config_untouched(tmp_path):
-    custom = "DATABASE_URL=postgresql://u:p@db.internal:5432/prod\n"
-    proc, after, before, _ = _run_brew(tmp_path, custom, PSQL_EXT_RC="1", CREATE_RC="1")
-    assert proc.returncode == 0  # harness echoes BREW_RC; the function itself failed
-    assert "BREW_RC=1" in proc.stdout
-    assert after.encode() == before
-    assert "Schema ready" not in proc.stdout
-
-
-def test_brew_refuses_non_macos(tmp_path):
-    bindir, pgbin = _brew_harness(tmp_path)
-    workdir = tmp_path / "work"
-    workdir.mkdir(exist_ok=True)
-    env = _brew_env(tmp_path, bindir, pgbin, workdir / ".env", OS_FAMILY="linux")
-    proc = run_bash(
-        "if start_brew_db; then echo RAN; else echo REFUSED; fi", cwd=workdir, env=env
+    planned = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from machina.db.native_provision import Host, build_plan\n"
+                "p = build_plan(Host(system='linux', manager='apt'), target='custom', "
+                "server_present=True, pgvector_present=True, pg_major=16, "
+                "cluster_initialized=True)\n"
+                "print(p.supported, len(p.install), 'custom DATABASE_URL' in p.reason)\n"
+            ),
+        ],
+        cwd=str(tmp_path),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
-    assert "REFUSED" in proc.stdout
+    assert planned.returncode == 0, planned.stderr
+    assert planned.stdout.strip() == "False 0 True"
+
+    env_file = tmp_path / ".env"
+    original = "DATABASE_URL=postgresql://u:p@db.internal:5432/prod\nOTHER=1\n"
+    env_file.write_text(original)
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "machina.db.native_provision",
+            "ensure",
+            "--env-file",
+            str(env_file),
+            "--dsn",
+            "postgresql://u:p@127.0.0.1:1/prod",
+        ],
+        cwd=str(tmp_path),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 1
+    assert "custom DATABASE_URL" in proc.stderr
+    assert env_file.read_text() == original
+
+
+def test_native_planning_regressions_live_in_the_harness_suite():
+    """Keep the external suite pinned to the in-repo planner tests."""
+    planner_tests = REPO / "tests" / "test_native_provision.py"
+    text = planner_tests.read_text(encoding="utf-8")
+    for name in (
+        "test_classify_target",
+        "test_custom_url_plan_fails_closed_with_one_action",
+        "test_reachable_existing_server_is_only_started_not_reinstalled",
+        "test_pgvector_package_per_manager",
+    ):
+        assert name in text
+
+
+def test_install_sh_uses_native_helper_not_a_brew_shell_path():
+    install = INSTALL_SH.read_text(encoding="utf-8")
+    lib = DEFAULT_LIB.read_text(encoding="utf-8")
+    source = install + lib
+    assert "start_native_db" in source
+    assert "start_brew_db" not in source
+    assert "machina.db.native_provision ensure" in lib
+    assert '--env-file "${ENV_FILE:-.env}"' in lib
+    assert "export MACHINA_DB_MANAGE=0" in lib
 
 
 def test_docker_custom_url_preserved(tmp_path):
@@ -877,9 +913,9 @@ def test_install_sh_declares_and_wires_interop():
     text = INSTALL_SH.read_text(encoding="utf-8")
     assert "--interop MODE" in text and "MACHINA_INTEROP" in text
     assert 'INTEROP_MODE="${MACHINA_INTEROP:-auto}"' in text
-    # Wired after the shim step, before the final next-steps block.
+    # Wired after the shim step, before the one-console finish/launch.
     assert "installer_interop_setup" in text
-    assert text.index("installer_interop_setup") < text.index("installer_next_steps")
+    assert text.index("installer_interop_setup") < text.index("installer_finish_ready")
 
 
 def test_install_sh_help_lists_interop_flag(tmp_path):
