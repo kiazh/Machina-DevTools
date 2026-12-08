@@ -44,6 +44,7 @@ EXPECTED_ROUTES = frozenset(
         ("/api/v1/sessions/{session_id}", ("GET",)),
         ("/api/v1/sessions/{session_id}", ("PATCH",)),
         ("/api/v1/sessions/{session_id}/chat", ("POST",)),
+        ("/api/v1/sessions/{session_id}/cancel", ("POST",)),
         ("/api/v1/sessions/{session_id}/context", ("GET",)),
         ("/api/v1/sessions/{session_id}/jobs", ("GET",)),
         ("/api/v1/sessions/{session_id}/jobs", ("POST",)),
