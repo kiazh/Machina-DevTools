@@ -156,3 +156,40 @@ async def test_allow_rule_cannot_cover_a_derived_risk_capability(tmp_path, monke
 
     with pytest.raises(NeedsApproval):
         await permission_broker.guard(request)
+
+
+def test_every_core_operation_resolves_to_a_live_gateway_method():
+    from machina.gateway.features import METHODS
+    from machina.gateway.server import Gateway
+    from machina.platform.contract import CORE_OPERATION_METHODS, CORE_OPERATIONS
+
+    gateway = Gateway(lambda _: None, owns_db=False)
+    live = set(METHODS) | set(gateway._methods)
+    assert CORE_OPERATIONS == frozenset(CORE_OPERATION_METHODS)
+    missing = {
+        operation: method
+        for operation, method in CORE_OPERATION_METHODS.items()
+        if method not in live
+    }
+    assert not missing, f"core operations point at absent methods: {missing}"
+
+
+@pytest.mark.asyncio
+async def test_sample_plugin_runs_out_of_process_with_the_sdk(tmp_path):
+    import shutil
+
+    from machina.platform.plugin_host import discover_plugin_entries
+    from machina.platform.plugin_runtime import PluginHost
+
+    shutil.copytree(REPO / "examples" / "plugins" / "echo", tmp_path / "echo")
+    manifest, directory = discover_plugin_entries(tmp_path)[0]
+    host = PluginHost()
+    try:
+        tools = await host.tools(manifest, directory)
+        assert [tool.name for tool in tools] == ["echo"]
+        result = await host.call(
+            manifest, directory, "echo", {"text": "sdk conformance"}
+        )
+        assert result.content == "sdk conformance"
+    finally:
+        await host.close()
