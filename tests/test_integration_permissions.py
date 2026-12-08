@@ -544,10 +544,16 @@ def test_owned_provider_close_once():
 
 
 def test_first_run_minimal_choices():
-    with open("install.sh", encoding="utf-8") as f:
-        src = f.read()
-    assert "127.0.0.1" in src
-    assert "machina-db" in src
+    from tests.support.repo_paths import repo_path
+
+    install = repo_path("install.sh").read_text(encoding="utf-8")
+    helpers = repo_path("tools/install-helpers.sh").read_text(encoding="utf-8")
+    native = repo_path("machina/db/native_provision.py").read_text(encoding="utf-8")
+
+    assert "127.0.0.1" in helpers
+    assert "127.0.0.1" in native
+    assert "machina-db" in install
+    assert "machina-db" in helpers
 
 
 def test_loopback_and_reuse():

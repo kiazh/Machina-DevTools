@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.support.repo_paths import repo_root
+from tests.support.repo_paths import repo_path, repo_root
 
 # Every artifact pinned here (Dockerfile.sandbox, installer, CI config,
 # dependabot, compose) lives in the Machina checkout under test; this
@@ -46,11 +46,14 @@ def test_installer_chmod_failures_warn():
 
 def test_pgvector_fallback_is_pinned_and_verified():
     """INFRA-M2: the clone+make fallback must pin tag AND commit SHA."""
-    text = (ROOT / "tools" / "install-helpers.sh").read_text(encoding="utf-8")
-    assert 'pgvector_tag="v0.8.7"' in text
-    assert 'pgvector_sha="f37c13f68b57d2c3472b2214fbcff699d6d34876"' in text
-    assert '--branch "$pgvector_tag"' in text
-    assert "rev-parse HEAD" in text
+    text = repo_path("machina/db/native_provision.py").read_text(encoding="utf-8")
+    assert 'PGVECTOR_TAG = "v0.8.7"' in text
+    assert 'PGVECTOR_SHA = "f37c13f68b57d2c3472b2214fbcff699d6d34876"' in text
+    assert '"--branch"' in text
+    assert "PGVECTOR_TAG" in text
+    assert "rev-parse" in text
+    assert "if head != PGVECTOR_SHA:" in text
+    assert "Downloading pinned pgvector" in text
 
 
 def test_placeholder_api_key_refuses_startup(monkeypatch):
