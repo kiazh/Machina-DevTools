@@ -17,11 +17,23 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 
 from machina.core.models import LLMResponse
 from machina.core.prompt import append_tool_messages
 from machina.core.provider import AnthropicProvider
 from machina.core.provider.rate_limit import AsyncTokenBucket
+
+
+@pytest.fixture(autouse=True)
+def _prompt_cache_off_for_wire_pins():
+    """These tests pin pre-cache wire shapes; keep the feature out of them."""
+    from machina.core.config import config
+
+    previous = config.get("prompt_cache_enabled")
+    config.set("prompt_cache_enabled", False)
+    yield
+    config.set("prompt_cache_enabled", previous)
 
 MODEL = "claude-3-5-sonnet-20241022"
 

@@ -164,7 +164,9 @@ _CORE_IMPORT_CEILINGS = {
     # Maki read-only browser wave (2026-11-30, reviewed): measured 42;
     # web_browse binds machina.core.exceptions at module scope, while its
     # optional Playwright import stays deferred. One seam, no new package edge.
-    "tools": 42,
+    # Context-recall wave (2026-12-10, reviewed): measured 43; context_recall
+    # binds machina.core.exceptions at module scope for ToolError. One seam.
+    "tools": 43,
     "memory": 14,
     "permissions": 1,
     "skills": 4,

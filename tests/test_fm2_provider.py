@@ -37,6 +37,17 @@ from machina.core.provider import rate_limit as provider_rate_limit
 from machina.core.provider import reasoning as provider_reasoning
 from machina.core.provider import transport as provider_transport
 
+
+@pytest.fixture(autouse=True)
+def _prompt_cache_off_for_wire_pins():
+    """These tests pin pre-cache wire shapes; keep the feature out of them."""
+    from machina.core.config import config
+
+    previous = config.get("prompt_cache_enabled")
+    config.set("prompt_cache_enabled", False)
+    yield
+    config.set("prompt_cache_enabled", previous)
+
 MESSAGES = [{"role": "user", "content": "hello"}]
 TOOLS = [ToolDefinition("clock", "Read the time", {"type": "object", "properties": {}})]
 

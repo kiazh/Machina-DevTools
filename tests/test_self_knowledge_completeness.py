@@ -41,11 +41,18 @@ TUI_ALLOWLIST = {
 
 _SNAKE = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")
 _MACHINA_REF = re.compile(r"`[^`]*?machina ([a-z][a-z0-9-]*)")
-_TUI_COMMAND = re.compile(r'name:\s*"([a-z][a-z0-9-]*)"\s*,\s*\n\s*description:')
+# Allow aliases/argument hints/options between the name and description, but
+# bound the gap so a match cannot jump into the next command object.
+_TUI_COMMAND = re.compile(
+    r'name:\s*"([a-z][a-z0-9-]*)"[\s\S]{0,400}?description:'
+)
 
 #: Commands the extraction must always see — guards the regex above against
 #: silently matching nothing after a UI refactor.
 _TUI_CANARIES = {
+    "help",
+    "plan",
+    "rsi",
     "theme",
     "harnesses",
     "skills",
