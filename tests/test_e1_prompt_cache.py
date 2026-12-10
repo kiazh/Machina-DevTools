@@ -1,4 +1,4 @@
-"""E1 pilot — Anthropic prompt-cache breakpoints (config-gated, default OFF).
+"""E1 pilot — Anthropic prompt-cache breakpoints (config-gated, default ON).
 
 Measured motivation (S5.3 probe): the stable prefix (system prompt + tool
 schemas) is ~3.4k tokens and ~71% of a fixture turn's resent bytes are the
@@ -23,8 +23,9 @@ that on real turns remains a follow-up; the debug log states the expectation
 instead of inventing a number.
 
 The OFF-path goldens were captured from the pre-change payload builders and
-pin the exact wire bytes: with the flag off (the default) requests must be
-byte-identical to before this feature existed.
+pin the exact wire bytes: with the flag explicitly off, requests must be
+byte-identical to before this feature existed. The default is on for
+capability-verified profiles; unknown providers stay unmarked.
 """
 
 from __future__ import annotations
@@ -167,6 +168,10 @@ def _enable_prompt_cache() -> None:
     config.set("prompt_cache_enabled", True)
 
 
+def _disable_prompt_cache() -> None:
+    config.set("prompt_cache_enabled", False)
+
+
 # ─── transport harness (MockTransport — no network) ─────────────────────────
 
 
@@ -299,12 +304,11 @@ async def make():
 # ─── config surface ─────────────────────────────────────────────────────────
 
 
-def test_prompt_cache_default_is_off():
+def test_prompt_cache_default_is_on_for_verified_profiles():
     from machina.core.config import DEFAULTS, Config
 
-    assert DEFAULTS["prompt_cache_enabled"] is False
-    assert Config().prompt_cache_enabled is False
-    assert config.get("prompt_cache_enabled") is False
+    assert DEFAULTS["prompt_cache_enabled"] is True
+    assert Config().prompt_cache_enabled is True
 
 
 @pytest.mark.parametrize(
@@ -367,6 +371,7 @@ def test_prompt_cache_is_registered_in_config_surface():
 
 
 async def test_off_anthropic_complete_wire_payload_frozen(make):
+    _disable_prompt_cache()
     recorder = _Recorder(_anthropic_response())
     provider = make.anthropic(recorder)
 
@@ -378,6 +383,7 @@ async def test_off_anthropic_complete_wire_payload_frozen(make):
 
 
 async def test_off_anthropic_stream_wire_payload_frozen(make):
+    _disable_prompt_cache()
     recorder = _Recorder(_anthropic_sse())
     provider = make.anthropic(recorder)
 
@@ -388,6 +394,7 @@ async def test_off_anthropic_stream_wire_payload_frozen(make):
 
 
 async def test_off_openrouter_anthropic_complete_wire_payload_frozen(make):
+    _disable_prompt_cache()
     recorder = _Recorder(_openai_response())
     provider = make.openrouter(recorder)
 
@@ -398,6 +405,7 @@ async def test_off_openrouter_anthropic_complete_wire_payload_frozen(make):
 
 
 async def test_off_openrouter_anthropic_stream_wire_payload_frozen(make):
+    _disable_prompt_cache()
     recorder = _Recorder(_openai_sse())
     provider = make.openrouter(recorder)
 
@@ -408,6 +416,7 @@ async def test_off_openrouter_anthropic_stream_wire_payload_frozen(make):
 
 
 async def test_off_openrouter_other_model_wire_payload_frozen(make):
+    _disable_prompt_cache()
     recorder = _Recorder(_openai_response(OR_OTHER_MODEL))
     provider = make.openrouter(recorder, model=OR_OTHER_MODEL)
 
@@ -417,6 +426,7 @@ async def test_off_openrouter_other_model_wire_payload_frozen(make):
 
 
 async def test_off_direct_and_ollama_wire_payloads_frozen(make):
+    _disable_prompt_cache()
     direct_recorder = _Recorder(_openai_response("gpt-4o-mini"))
     direct = make.direct("openai", direct_recorder)
     await direct.complete(MESSAGES, tools=TOOLS, model="gpt-4o-mini")
@@ -640,6 +650,7 @@ async def test_enabled_attachment_logs_debug_expectation(make, caplog):
 
 
 async def test_off_attachment_logs_nothing(make, caplog):
+    _disable_prompt_cache()
     recorder = _Recorder(_anthropic_response())
     provider = make.anthropic(recorder)
 
