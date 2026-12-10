@@ -37,12 +37,22 @@ def test_ecc_router_and_budget():
     assert not automatic_skills(skills, "hello thanks")
     from machina.core.assembler import get_token_count
 
+    # Full mode is the opt-in disclosure path: bodies/locators within budget.
     text = automatic_skill_context(
-        "Write Python unit tests using pytest", skills=skills, budget=600
+        "Write Python unit tests using pytest", skills=skills, budget=600, mode="full"
     )
     assert "ecc-python-testing" in text
     assert "skill_read" in text
     assert get_token_count(text) <= 600
+    # Pointer mode (the ordinary agent turn) names the skill without its body
+    # and costs strictly less than the full disclosure at the same budget.
+    pointer = automatic_skill_context(
+        "Write Python unit tests using pytest", skills=skills, budget=600, mode="pointer"
+    )
+    assert pointer.startswith("\n\nSkills: ")
+    assert "ecc-python-testing" in pointer and "skill_read" in pointer
+    assert "# Python Testing" not in pointer
+    assert get_token_count(pointer) < get_token_count(text)
 
 
 def test_resources_reject_escape_and_detect_tampering(tmp_path):
@@ -140,7 +150,13 @@ async def test_default_skills_reach_first_provider_call(streaming, monkeypatch):
 
     provider = Provider()
     provider.calls = []
-    agent = ReActAgent(provider=provider, allowed_tools=[])
+    # The pointer contract: an agent that can read a skill gets the one-line
+    # pointer (names + skill_read instruction) on the first provider call;
+    # the body loads only through an explicit skill_read tool call. An agent
+    # without skill_read gets no pointer at all (pinned in the
+    # restricted-context test below) — it must not be told to use a tool it
+    # does not have.
+    agent = ReActAgent(provider=provider, allowed_tools=["skill_read"])
     if streaming:
         events = [
             event
@@ -154,13 +170,11 @@ async def test_default_skills_reach_first_provider_call(streaming, monkeypatch):
             await agent.run(session.id, "Write Python unit tests using pytest", verbose=False)
         ).content == "Done"
     prompt = provider.calls[0]["messages"][0]["content"]
+    assert "Skills:" in prompt and "skill_read" in prompt
     assert "ecc-python-testing" in prompt
-    # A1 enrichment sidecars give the ECC routing anchors declared sections, so
-    # a no-stage request now gets stage-honest disclosure (bootstrap + locators)
-    # instead of the old whole-body excerpt. The automatic context still reaches
-    # the first provider call; assert its marker rather than the retired body.
-    assert "## Automatic skills" in prompt
-    assert provider.calls[0]["tools"] == []
+    assert "# Python Testing" not in prompt  # pointer, not the retired full body
+    assert len(provider.calls) == 1, "skill context must not add a provider call"
+    assert "skill_read" in str(provider.calls[0].get("tools"))
 
 
 @pytest.mark.asyncio
@@ -210,6 +224,7 @@ def test_skill_context_never_exceeds_its_budget(budget, tmp_path, monkeypatch):
         "Create Python tests with pytest and PostgreSQL queries",
         skills=SkillRegistry(),
         budget=budget,
+        mode="full",
     )
     assert get_token_count(text) <= min(budget, 1200)
     assert "ecc-rust" not in text
@@ -219,9 +234,11 @@ def test_skill_context_tells_model_not_to_page_greetings(tmp_path, monkeypatch):
     from machina.skills.runtime import automatic_skill_context
 
     monkeypatch.setenv("MACHINA_SKILLS_DIR", str(tmp_path))
-    # No skill evidence: nothing injected at all (conduct lives in SYSTEM_PROMPT).
+    # No skill evidence: nothing injected at all (conduct lives in SYSTEM_PROMPT),
+    # in either mode.
     assert automatic_skill_context("hello!", skills=SkillRegistry()) == ""
-    text = automatic_skill_context("Implement a Python API", skills=SkillRegistry())
+    assert automatic_skill_context("hello!", skills=SkillRegistry(), mode="pointer") == ""
+    text = automatic_skill_context("Implement a Python API", skills=SkillRegistry(), mode="full")
     assert "never call skill_list" in text
     assert "never enumerate the whole catalog" in text
 
@@ -289,13 +306,22 @@ def test_builtin_curation_and_restricted_context(tmp_path, monkeypatch):
         can_read=False,
         can_search=False,
         can_resources=False,
+        mode="full",
     )
     assert "ecc-python-testing" in text
     assert "skill_read" not in text and "skill_list" not in text and "skill_resource" not in text
     # Enriched section-bearing skills no longer take the whole-body excerpt
-    # path, so the restricted pointer is the header line that names authorized
-    # tools for further files, not the retired whole-body "full instructions at".
+    # path, so the restricted full-mode header names authorized tools for
+    # further files, not the retired whole-body "full instructions at".
     assert "use authorized tools for further files" in text
+    # Pointer mode without skill_read injects nothing: never instruct the
+    # model to call a tool this agent does not have.
+    assert (
+        automatic_skill_context(
+            "Write Python tests using pytest", skills=skills, can_read=False, mode="pointer"
+        )
+        == ""
+    )
 
 
 def test_explicit_local_trigger_wins_without_a_technology_keyword(tmp_path):
@@ -327,5 +353,5 @@ async def test_gateway_show_returns_full_default_instructions(tmp_path, monkeypa
     gw = SimpleNamespace(require_db=lambda: None)
     result = await skills_show(gw, {"name": "ecc-python-testing"})
     assert "# Python Testing" in result["skill"]["content"]
-    with pytest.raises(RpcError, match="bundled defaults"):
+    with pytest.raises(RpcError, match="Bundled skills are defaults"):
         await skills_delete(gw, {"name": "ecc-python-testing"})

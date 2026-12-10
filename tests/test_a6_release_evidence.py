@@ -196,7 +196,15 @@ HELD_OUT = [
         "capabilities_include": ("testing",),
         "unresolved_excludes": ("stack",),
         "workflow_kind": "coding",
-        "workflow_skills_include": ("ecc-tdd-workflow", "testing-qa"),
+        # Domain/specialist plan: the Python testing domain anchor plus the
+        # testing specialist. The generic process skills are explicit-only
+        # now (the harness playbook owns the test/verify loop).
+        "workflow_skills_include": ("ecc-python-testing", "testing-qa"),
+        "workflow_skills_exclude": (
+            "ecc-tdd-workflow",
+            "ecc-search-first",
+            "ecc-verification-loop",
+        ),
     },
     {
         "id": "H10",
@@ -339,6 +347,8 @@ def test_a6_held_out_pipeline(case, no_network):
         assert workflow.kind == case["workflow_kind"], (workflow.kind, workflow.stages)
     for skill_id in case.get("workflow_skills_include", ()):
         assert skill_id in {s.name for s in workflow.skills}, workflow.stages
+    for skill_id in case.get("workflow_skills_exclude", ()):
+        assert skill_id not in {s.name for s in workflow.skills}, workflow.stages
 
     if case.get("context_empty"):
         assert context == "", context[:200]

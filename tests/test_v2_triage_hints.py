@@ -5,12 +5,15 @@ no ``triage`` parameter, so the prompt-level pins raise ``TypeError`` and the
 end-to-end prompts contain no hint text.
 
 Invariants pinned here:
-- hints are ADVISORY text only: appended to the assembled system prompt, never
-  a new model call (a tool-free turn still makes exactly one provider call),
-  and never tool forcing (no tool calls are injected);
-- every other class and ``triage=None`` leave the prompt byte-identical to a
-  build without the parameter;
-- each hint is bounded (<= 60 tokens) and deterministic;
+- hints/playbooks are ADVISORY text only: appended to the assembled system
+  prompt, never a new model call (a tool-free turn still makes exactly one
+  provider call), and never tool forcing (no tool calls are injected);
+- classes with no playbook/hint (and ``triage=None``) leave the prompt
+  byte-identical to a build without the parameter. ``debug`` gets the
+  bug-fix playbook, ``review-readonly`` the review playbook, and
+  ``learn-directory`` the explore playbook PLUS its learn hint;
+- the learn hint is bounded (<= 60 tokens), each playbook <= 200 tokens, and
+  every piece is deterministic;
 - both loops (``run`` / ``run_stream``) carry the class hint for the same
   message, through the real ``_prepare_context`` with mocked managers (the
   existing wiring-test pattern).
@@ -25,6 +28,7 @@ import pytest
 
 from machina.core.assembler import get_token_count
 from machina.core.models import LLMResponse, Session, StreamEvent
+from machina.core.playbooks import PLAYBOOKS
 from machina.core.prompt import build_system_prompt
 from machina.soulspec.schema import SoulSpec
 
@@ -35,20 +39,17 @@ LEARN_HINT = (
     "on the target path first and ground your plan in its digest (hotspots, "
     "entry points, tests) before proposing or making changes."
 )
-DEBUG_HINT = (
-    "Workflow hint: this looks like debugging — reproduce, minimise, "
-    "hypothesise, then fix with a regression test that fails without the "
-    "change."
-)
+DEBUG_HINT = PLAYBOOKS["bug-fix"]
 
 LEARN_QUERY = "Where is the persona stored?"
 DEBUG_QUERY = "Fix this traceback in one file"
 
-# Every non-hinted class plus None/unknown values must be byte-identical.
+# Every class with no playbook/hint, plus None/unknown values, must be
+# byte-identical. (debug/learn-directory/review-readonly are playbook classes
+# now and are pinned individually above.)
 NO_HINT_TRIAGE = (
     "conversational",
     "explain",
-    "review-readonly",
     "implement",
     "ambiguous",
     None,
@@ -80,15 +81,27 @@ def test_learn_directory_hint_appended_at_the_end():
     base = _build()
     out = _build(with_param=True, triage="learn-directory")
     assert out.startswith(base)
-    assert out == base + "\n\n" + LEARN_HINT
+    # learn-directory keeps its hint AND gets the explore playbook (in that
+    # order: playbook first, hint last).
+    assert out == base + "\n\n" + PLAYBOOKS["explore"] + "\n\n" + LEARN_HINT
     assert out.endswith(LEARN_HINT)
 
 
-def test_debug_hint_appended_at_the_end():
+def test_debug_hint_is_the_bug_fix_playbook():
     base = _build()
     out = _build(with_param=True, triage="debug")
     assert out.startswith(base)
     assert out == base + "\n\n" + DEBUG_HINT
+    assert "Harness playbook: bug fix." in out
+    assert "Workflow hint:" not in out
+
+
+def test_review_readonly_gets_the_review_playbook():
+    base = _build()
+    out = _build(with_param=True, triage="review-readonly")
+    assert out == base + "\n\n" + PLAYBOOKS["review"]
+    assert "Harness playbook: review." in out
+    assert "Workflow hint:" not in out
 
 
 def test_learn_hint_names_the_registered_tool_and_grounding_digest():
@@ -96,10 +109,10 @@ def test_learn_hint_names_the_registered_tool_and_grounding_digest():
     assert "digest" in LEARN_HINT
 
 
-def test_debug_hint_requires_reproduce_minimise_and_a_regression_test():
-    assert "reproduce" in DEBUG_HINT
-    assert "minimise" in DEBUG_HINT
-    assert "regression test" in DEBUG_HINT
+def test_debug_playbook_requires_reproduce_root_cause_and_evidence():
+    assert "Reproduce" in DEBUG_HINT
+    assert "first wrong decision" in DEBUG_HINT
+    assert "evidence" in DEBUG_HINT
 
 
 @pytest.mark.parametrize("triage", NO_HINT_TRIAGE)
@@ -114,12 +127,19 @@ def test_none_param_is_identical_to_omitted_param():
 def test_hints_are_class_scoped_and_do_not_leak_across():
     assert LEARN_HINT not in _build(with_param=True, triage="debug")
     assert DEBUG_HINT not in _build(with_param=True, triage="learn-directory")
+    assert PLAYBOOKS["explore"] not in _build(with_param=True, triage="debug")
+    assert PLAYBOOKS["bug-fix"] not in _build(with_param=True, triage="learn-directory")
+    assert PLAYBOOKS["review"] not in _build(with_param=True, triage="debug")
 
 
-@pytest.mark.parametrize("hint", [LEARN_HINT, DEBUG_HINT])
-def test_hint_length_is_bounded(hint):
-    tokens = get_token_count(hint)
+def test_learn_hint_length_is_bounded():
+    tokens = get_token_count(LEARN_HINT)
     assert 0 < tokens <= MAX_HINT_TOKENS, f"hint is {tokens} tokens"
+
+
+def test_debug_playbook_length_is_bounded():
+    tokens = get_token_count(DEBUG_HINT)
+    assert 0 < tokens <= 200, f"playbook is {tokens} tokens"
 
 
 @pytest.mark.parametrize("triage,hint", [("learn-directory", LEARN_HINT), ("debug", DEBUG_HINT)])

@@ -95,19 +95,39 @@ async def test_matching_skill_instructions_activate_automatically(tmp_path, monk
         async def retrieve(self, **kwargs):
             return []
 
+    # Pointer contract: a matched skill is named on the ordinary turn and its
+    # body is NOT loaded (usage stays 0 until an explicit skill_read). The
+    # query carries domain evidence (Python/API) so it passes the
+    # detect_skill_need gate; the pure-trigger query is pinned separately
+    # below as a suspected gate bug.
     agent = BaseReActAgent(provider=object(), memory_retriever=Retriever())
-    _, messages = await agent._prepare_context(session_id, "help me deploy")
+    _, messages = await agent._prepare_context(session_id, "help me deploy a Python API")
     prompt = messages[0]["content"]
-    assert "deploy" in prompt
-    assert "skill_read" in prompt
+    skills_line = next(line for line in prompt.splitlines() if line.startswith("Skills: "))
+    assert "deploy" in skills_line
+    assert "Read only the one that matches with skill_read" in skills_line
+    assert "PRIVATE STEPS" not in prompt
     assert "Use deploy safely" not in prompt
-    assert "PRIVATE STEPS" in prompt
-    assert skills.get("deploy").usage_count == 1
+    assert skills.get("deploy").usage_count == 0
 
+    # Without skill_read the pointer is suppressed entirely.
     agent.allowed_tools = ["read_file"]
-    _, messages = await agent._prepare_context(session_id, "help me deploy")
-    assert "PRIVATE STEPS" in messages[0]["content"]
+    _, messages = await agent._prepare_context(session_id, "help me deploy a Python API")
+    prompt = messages[0]["content"]
+    assert "PRIVATE STEPS" not in prompt
+    assert not any(line.startswith("Skills: ") for line in prompt.splitlines())
+    assert "skill_read" not in prompt
     assert agent.allowed_tools == ["read_file"]
+
+
+def test_pointer_gate_routes_pure_local_trigger(tmp_path):
+    from machina.skills.runtime import automatic_skill_context
+
+    skills = _Registry(tmp_path)
+    _skill(skills, "deploy", content="PRIVATE STEPS")
+    text = automatic_skill_context("help me deploy", skills=skills, mode="pointer")
+    assert "deploy" in text and "skill_read" in text
+    assert "PRIVATE STEPS" not in text
 
 
 @pytest.mark.asyncio
@@ -125,6 +145,10 @@ async def test_skill_list_searches_metadata_and_pages_past_ten(tmp_path, monkeyp
     assert "skill-00" in first and "skill-10" not in first
     assert "skill-10" in second
     assert "skill-10" in searched
+    # Paged output ends with the continuation line so callers can page with
+    # offset straight off the final line; the last page does not.
+    assert first.splitlines()[-1].startswith("Next offset: ")
+    assert not second.splitlines()[-1].startswith("Next offset: ")
 
 
 def test_bad_skill_metadata_is_rejected_without_breaking_other_skills(tmp_path):

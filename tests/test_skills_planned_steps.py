@@ -10,7 +10,9 @@ RED-first, consumer-boundary tests for:
   mandatory sections, stable locators, honest token basis;
 * ``machina.skills.runtime.automatic_skill_context`` — stage-aware disclosure
   behind ``skills_disclosure_planner`` (default ON, rollback switch), with
-  byte parity for skills that have no metadata/sections.
+  byte parity for skills that have no metadata/sections. Ordinary agent turns
+  use ``mode="pointer"`` (names only); the body/locator disclosure pinned
+  here is the explicit ``mode="full"`` compatibility path.
 
 Acceptance mapping: D01 (order coherence), D02 (prerequisite in-or-explicit),
 D06 (tiny allowance never claims load), §10.2 (no stage inferred from a
@@ -67,21 +69,20 @@ OK_BUDGET = 1200
 TIGHT_BUDGET = 460
 MID_BUDGET = 480
 
-# Byte-parity locks captured from the pre-A3 implementation (working tree
-# b7bd6b6) for skills without metadata/sections: the whole-body excerpt path
-# must stay unchanged, including its continuation offsets.
+# Byte-parity locks for skills without metadata/sections on the explicit
+# ``mode="full"`` disclosure path: the whole-body excerpt mechanism (token-cut
+# offsets, canonical block order) is pinned byte-for-byte, including the
+# current full-mode header/workflow-render wording. Ordinary agent turns no
+# longer pay for these bodies — they get the one-line pointer instead.
 PARITY_SINGLE_BUDGET = 600
-# Captured from the pre-A3 implementation working tree (b7bd6b6, 2026-10-16):
-#   automatic_skill_context("help me deploy", skills=<single v1 "deploy">, budget=600)
-PARITY_SINGLE_SHA256 = "328e411d9be132316b65bf638606f75716f0161f037c7c85dfdd66d75b016e97"
-#   automatic_skill_context("use alpha and beta tooling", skills=<two v1 skills>, budget=1200)
-# Re-captured under the canonical selector (A2c): the excerpt mechanism is
-# byte-identical (forcing the canonical order back to alpha-first on the same
-# contents reproduces the pre-A3 5d776514… hash exactly — see the test's
-# comment), but the canonical ranking adds a phrase signal so "beta tooling"
-# outranks "alpha tooling" and the two blocks swap. The pin moves with the
-# ranking the planner now shares with human search.
-PARITY_TWO_SKILL_SHA256 = "879c7cacb251fdfed70ee3146c3ca8f4ab85b743af972a851bdba074935e75f7"
+# Captured under the token-lean contract (2026-12-10):
+#   automatic_skill_context("help me deploy", skills=<single v1 "deploy">, budget=600, mode="full")
+PARITY_SINGLE_SHA256 = "1e58fa9dbfd2b7feac21c3b171104d0fb40fb1a6a692ef2c02b4530cbc992c8b"
+#   automatic_skill_context("use alpha and beta tooling", skills=<two v1 skills>, budget=1200, mode="full")
+# Re-captured under the canonical selector (A2c) and again for the token-lean
+# full-mode header wording: "beta tooling" still outranks "alpha tooling", so
+# the two blocks swap relative to creation order.
+PARITY_TWO_SKILL_SHA256 = "7109246981a9dd1269d5e38d34efe38e8015626ab452a996d9f9d97a4935e8e4"
 
 
 def _give_minimal_metadata(skills: SkillRegistry, *names: str) -> None:
@@ -126,11 +127,14 @@ def _deploy_registry(tmp_path) -> SkillRegistry:
 
 
 def _coding_registry(tmp_path) -> SkillRegistry:
-    """Four v1 skills that activate the coding pipeline with a stage mismatch.
+    """Four v1 skills: one domain anchor plus the explicit-only process skills.
 
-    Insertion order is domain -> inspect (the domain anchor is appended
-    first), while the pipeline/stage order is inspect -> domain. Before A3 the
-    disclosure used the insertion order and the display used the stage order.
+    The harness playbooks now own the generic inspect/test/verify loop, so
+    ``plan_workflow`` must NOT auto-add ``ecc-search-first`` /
+    ``ecc-tdd-workflow`` / ``ecc-verification-loop`` — they stay in the
+    catalog to prove that only an explicit request re-adds them. The
+    pipeline stage/prerequisite mechanics those labels used to exercise are
+    pinned directly against ``build_planned_steps`` below.
     """
     skills = SkillRegistry(tmp_path)
     skills.create_skill("ecc-python-patterns", "Python patterns and idioms", "PATTERNS-BODY")
@@ -149,6 +153,39 @@ def _coding_registry(tmp_path) -> SkillRegistry:
         "ecc-verification-loop",
     )
     return skills
+
+
+def _build_pipeline_steps(skills: SkillRegistry, stage_state=None):
+    """Builder-level pipeline steps, deliberately passed out of order.
+
+    ``build_planned_steps`` is the one place that still assigns pipeline
+    stages/prerequisites from labels; ``plan_workflow`` no longer emits the
+    generic inspect/test/verify steps automatically.
+    """
+    from machina.skills.planned_steps import build_planned_steps
+
+    specs = [
+        ("verify", "ecc-verification-loop"),
+        ("implement and test", "ecc-tdd-workflow"),
+        ("domain", "ecc-python-patterns"),
+        ("inspect and plan", "ecc-search-first"),
+    ]
+    by_name = {
+        name: skills.get(name)
+        for name in (
+            "ecc-python-patterns",
+            "ecc-search-first",
+            "ecc-tdd-workflow",
+            "ecc-verification-loop",
+        )
+    }
+    return build_planned_steps(
+        specs,
+        kind="coding",
+        skills_by_name=by_name,
+        content_for=skills.get_skill_content,
+        stage_state=stage_state,
+    )
 
 
 def _whole_body_registry(tmp_path, *, with_emoji: bool = True):
@@ -191,44 +228,72 @@ def _plan_disclosure(query: str, skills: SkillRegistry, **kwargs):
 
 
 def test_d01_first_disclosed_body_is_the_first_authoritative_step(tmp_path):
-    """RED (pre-A3): the rendered stage list sorted `inspect and plan` ahead of
-    `domain` while selection and disclosure led with the domain anchor, so the
-    plan and the excerpts disagreed. Both now derive from one order."""
+    """Selection, display, and disclosure derive from one order.
+
+    Pre-A3 the rendered stage list sorted `inspect and plan` ahead of
+    `domain` while selection led with the domain anchor. The generic
+    pipeline is gone now: the Python API plan is the domain step alone, the
+    explicit ``mode="full"`` disclosure leads with that step's body, and the
+    ordinary-turn pointer names exactly the planned skills — no process
+    bodies in either mode.
+    """
     from machina.skills.runtime import automatic_skill_context
     from machina.skills.workflow import plan_workflow
 
     skills = _coding_registry(tmp_path)
     plan = plan_workflow("Implement a Python API", skills=skills)
-    text = automatic_skill_context("Implement a Python API", skills=skills, budget=1200)
-    assert "### ecc-search-first" in text and "### ecc-python-patterns" in text
-    first_stage_skill = plan.stages[0][1]
-    positions = {
-        skill_id: text.index(f"### {skill_id}")
-        for skill_id in ("ecc-python-patterns", "ecc-search-first")
-    }
-    # The first displayed step is the first disclosed body: display, selection
-    # and disclosure can no longer disagree.
-    assert positions[first_stage_skill] == min(positions.values())
-    # The task-specific anchor leads; the generic pipeline follows.
-    assert text.index("### ecc-python-patterns") < text.index("### ecc-search-first")
+    assert [step.skill_id for step in plan.steps] == ["ecc-python-patterns"]
+
+    full = automatic_skill_context(
+        "Implement a Python API", skills=skills, budget=1200, mode="full"
+    )
+    assert "### ecc-python-patterns\nPATTERNS-BODY" in full
+    for body in ("SEARCH-FIRST-BODY", "TDD-BODY", "VERIFY-BODY"):
+        assert body not in full
+    # The first displayed step is the first (and only) disclosed body.
+    assert plan.stages[0][1] == "ecc-python-patterns"
+    assert full.count("\n### ") == 1
+
+    pointer = automatic_skill_context(
+        "Implement a Python API", skills=skills, budget=1200, mode="pointer"
+    )
+    assert pointer.startswith("\n\nSkills: ecc-python-patterns.")
+    assert "Read only the one that matches with skill_read" in pointer
+    assert "PATTERNS-BODY" not in pointer
 
 
 def test_d01_steps_are_the_single_source_for_selection_display_and_disclosure(tmp_path):
+    from machina.skills.runtime import automatic_skill_context
     from machina.skills.workflow import plan_workflow
 
     skills = _coding_registry(tmp_path)
     plan = plan_workflow("Implement a Python API", skills=skills)
-    assert [step.skill_id for step in plan.steps] == [
-        "ecc-python-patterns",
-        "ecc-search-first",
-        "ecc-tdd-workflow",
-        "ecc-verification-loop",
-    ]
+    # New domain/specialist plan: process skills are explicit-only, so the
+    # ordinary coding plan is the domain anchor alone.
+    assert [step.skill_id for step in plan.steps] == ["ecc-python-patterns"]
     # Display pairs derive from the same steps, in the same order.
     assert [(step.label, step.skill_id) for step in plan.steps] == plan.stages
     # The legacy `skills` view is the same sequence (no second ordering).
     assert [skill.name for skill in plan.skills] == [step.skill_id for step in plan.steps]
     assert len({step.step_id for step in plan.steps}) == len(plan.steps)
+
+    # Naming a process skill explicitly re-adds it as the requested-workflow
+    # step ahead of the domain anchor — still one sequence for selection,
+    # display, and full-mode disclosure order.
+    explicit_query = "Use the ecc-tdd-workflow skill to implement a Python API"
+    explicit_plan = plan_workflow(explicit_query, skills=skills)
+    assert [step.skill_id for step in explicit_plan.steps] == [
+        "ecc-tdd-workflow",
+        "ecc-python-patterns",
+    ]
+    assert explicit_plan.steps[0].label == "requested workflow"
+    assert explicit_plan.steps[0].provenance == "user"
+    assert [(step.label, step.skill_id) for step in explicit_plan.steps] == explicit_plan.stages
+    assert [skill.name for skill in explicit_plan.skills] == [
+        step.skill_id for step in explicit_plan.steps
+    ]
+    full = automatic_skill_context(explicit_query, skills=skills, budget=1200, mode="full")
+    assert full.index("### ecc-tdd-workflow") < full.index("### ecc-python-patterns")
 
 
 def test_steps_carry_stable_ids_stages_provenance_estimates_and_prerequisites(tmp_path):
@@ -243,10 +308,34 @@ def test_steps_carry_stable_ids_stages_provenance_estimates_and_prerequisites(tm
     assert domain.provenance == "policy"
     assert domain.estimate_tokens == max(1, len("PATTERNS-BODY") // 4)
     assert domain.prerequisites == ()
-    inspect = next(step for step in plan.steps if step.label == "inspect and plan")
+    # The generic pipeline labels are no longer emitted by plan_workflow.
+    assert {step.label for step in plan.steps} == {"domain"}
+
+
+def test_planned_step_builder_carries_pipeline_stages_and_prerequisites(tmp_path):
+    """Stage/prerequisite mechanics pinned at the builder that owns them."""
+    skills = _coding_registry(tmp_path)
+    steps = _build_pipeline_steps(skills)
+    # Out-of-order specs still come back in the one coding order.
+    assert [step.label for step in steps] == [
+        "domain",
+        "inspect and plan",
+        "implement and test",
+        "verify",
+    ]
+    domain = steps[0]
+    assert domain.step_id == "domain:ecc-python-patterns"
+    assert domain.stage == ""
+    assert domain.provenance == "policy"
+    assert domain.estimate_tokens == max(1, len("PATTERNS-BODY") // 4)
+    assert domain.prerequisites == ()
+    inspect = next(step for step in steps if step.label == "inspect and plan")
     assert inspect.step_id == "inspect-and-plan:ecc-search-first"
     assert inspect.stage == "inspect"
-    verify = next(step for step in plan.steps if step.label == "verify")
+    implement = next(step for step in steps if step.label == "implement and test")
+    assert implement.stage == "implement"
+    assert implement.prerequisites == ("inspect-and-plan:ecc-search-first",)
+    verify = next(step for step in steps if step.label == "verify")
     assert verify.stage == "verify"
     assert verify.prerequisites == ("implement-and-test:ecc-tdd-workflow",)
 
@@ -276,6 +365,7 @@ def test_stage_state_selects_current_stage_sections_and_prerequisites(tmp_path):
         skills=skills,
         budget=OK_BUDGET,
         stage_state=StageState("verify", source="user"),
+        mode="full",
     )
     assert "Current stage (user): verify" in text
     assert "### deploy-guide \u00b7 Deploy the service" in text
@@ -290,7 +380,7 @@ def test_without_stage_state_only_bootstrap_loads_and_later_sections_are_locator
     from machina.skills.runtime import automatic_skill_context
 
     skills = _deploy_registry(tmp_path)
-    text = automatic_skill_context("help me deploy", skills=skills, budget=OK_BUDGET)
+    text = automatic_skill_context("help me deploy", skills=skills, budget=OK_BUDGET, mode="full")
     assert "Current stage" not in text
     # Bootstrap: the preamble and the untagged (phase-neutral) section.
     assert "DEPLOY PREAMBLE" in text
@@ -312,7 +402,7 @@ def test_sentence_phase_words_do_not_create_a_stage(tmp_path):
 
     skills = _deploy_registry(tmp_path)
     text = automatic_skill_context(
-        "help me deploy now, testing afterwards", skills=skills, budget=OK_BUDGET
+        "help me deploy now, testing afterwards", skills=skills, budget=OK_BUDGET, mode="full"
     )
     assert "Current stage" not in text
     assert "Restore the previous release" not in text
@@ -320,17 +410,17 @@ def test_sentence_phase_words_do_not_create_a_stage(tmp_path):
 
 
 def test_observed_stage_state_marks_the_matching_step(tmp_path):
-    from machina.skills.workflow import plan_workflow
-
+    # Provenance is assigned by build_planned_steps; plan_workflow no longer
+    # emits a generic verify step, so the observed-stage marking is pinned
+    # at the builder with the same stage fact plan_workflow would pass in.
     skills = _coding_registry(tmp_path)
-    plan = plan_workflow(
-        "Implement a Python API",
-        skills=skills,
-        task_state={"stage": "verify", "stage_source": "observed", "revision": 4},
+    steps = _build_pipeline_steps(
+        skills,
+        stage_state={"stage": "verify", "stage_source": "observed", "revision": 4},
     )
-    verify = next(step for step in plan.steps if step.label == "verify")
+    verify = next(step for step in steps if step.label == "verify")
     assert verify.provenance == "observed"
-    assert all(step.provenance == "policy" for step in plan.steps if step.label != "verify")
+    assert all(step.provenance == "policy" for step in steps if step.label != "verify")
 
 
 def test_invalid_stage_values_are_never_silently_accepted():
@@ -402,6 +492,7 @@ def test_d02_mandatory_section_is_never_fragmented(tmp_path):
         skills=skills,
         budget=MID_BUDGET,
         stage_state=StageState("deliver", source="user"),
+        mode="full",
     )
     assert "Run scripts/deploy.sh" in text  # the deliver section fits whole
     # The verify section does not fit and is not present as a fragment.
@@ -423,6 +514,7 @@ def test_d06_tight_budget_never_claims_sections_were_loaded(tmp_path):
         skills=skills,
         budget=TIGHT_BUDGET,
         stage_state=StageState("verify", source="user"),
+        mode="full",
     )
     assert text
     assert "Run scripts/deploy.sh" not in text
@@ -437,7 +529,7 @@ def test_tiny_budget_without_stage_state_still_lists_locators(tmp_path):
     from machina.skills.runtime import automatic_skill_context
 
     skills = _deploy_registry(tmp_path)
-    text = automatic_skill_context("help me deploy", skills=skills, budget=TIGHT_BUDGET)
+    text = automatic_skill_context("help me deploy", skills=skills, budget=TIGHT_BUDGET, mode="full")
     assert "Run scripts/deploy.sh" not in text
     assert "Not loaded" in text
 
@@ -499,7 +591,7 @@ def test_f2_included_tokens_counts_whole_body_fallback_blocks(tmp_path):
     skills, _raw = _whole_body_registry(tmp_path, with_emoji=False)
     content = skills.get_skill_content("deploy")
     block = f"\n### deploy\n{content}\n"
-    text = automatic_skill_context("help me deploy", skills=skills, budget=OK_BUDGET)
+    text = automatic_skill_context("help me deploy", skills=skills, budget=OK_BUDGET, mode="full")
     assert text.endswith(block), "the whole-body unit fits this budget uncut"
 
     workflow = plan_workflow("help me deploy", skills=skills)
@@ -536,6 +628,7 @@ def test_task_constraints_render_before_optional_sections(tmp_path):
             "revision": 5,
             "constraints": ["read-only", "no-edit"],
         },
+        mode="full",
     )
     assert "read-only" in text and "no-edit" in text
     assert text.index("no-edit") < text.index("### deploy-guide \u00b7 Deploy the service")
@@ -572,14 +665,16 @@ def test_duplicate_heading_binding_is_deterministic_and_surfaced(tmp_path):
     assert not first.chosen
 
 
-# --- parity: no metadata/sections -> pre-A3 whole-body output ------------------
+# --- parity: no metadata/sections -> whole-body output on the full path ------
 
 
-def test_parity_no_metadata_single_skill_matches_pre_a3_output(tmp_path):
+def test_parity_no_metadata_single_skill_matches_token_lean_full_output(tmp_path):
     from machina.skills.runtime import automatic_skill_context
 
     skills, content = _whole_body_registry(tmp_path)
-    text = automatic_skill_context("help me deploy", skills=skills, budget=PARITY_SINGLE_BUDGET)
+    text = automatic_skill_context(
+        "help me deploy", skills=skills, budget=PARITY_SINGLE_BUDGET, mode="full"
+    )
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() == PARITY_SINGLE_SHA256
     assert "### deploy\n" in text
     assert "\u00b7" not in text  # whole-body path never emits section markers
@@ -587,15 +682,16 @@ def test_parity_no_metadata_single_skill_matches_pre_a3_output(tmp_path):
     assert "/" in text
 
 
-def test_parity_no_metadata_two_skill_plan_matches_pre_a3_output(tmp_path):
+def test_parity_no_metadata_two_skill_plan_matches_token_lean_full_output(tmp_path):
     from machina.skills.runtime import automatic_skill_context
 
     skills = _two_whole_body_registry(tmp_path)
-    text = automatic_skill_context("use alpha and beta tooling", skills=skills, budget=1200)
+    text = automatic_skill_context(
+        "use alpha and beta tooling", skills=skills, budget=1200, mode="full"
+    )
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() == PARITY_TWO_SKILL_SHA256
-    # Canonical order: the two-skill contents are byte-identical to the pre-A3
-    # mechanism (reordering them on the same contents reproduces the old hash),
-    # but canonical ranking scores "beta tooling" above "alpha tooling".
+    # Canonical order: canonical ranking scores "beta tooling" above
+    # "alpha tooling", and both the display and the disclosed blocks follow it.
     assert text.index("### beta-tools") < text.index("### alpha-tools")
 
 
@@ -612,7 +708,7 @@ def test_parity_restricted_context_keeps_its_legacy_phrasing(tmp_path):
 
     skills, _ = _whole_body_registry(tmp_path)
     text = automatic_skill_context(
-        "help me deploy", skills=skills, budget=600, can_read=False, can_search=False
+        "help me deploy", skills=skills, budget=600, can_read=False, can_search=False, mode="full"
     )
     assert "full instructions at" in text
     assert "skill_read" not in text
@@ -632,6 +728,7 @@ def test_rollback_switch_restores_legacy_disclosure(tmp_path, monkeypatch):
         skills=skills,
         budget=OK_BUDGET,
         stage_state=StageState("verify", source="user"),
+        mode="full",
     )
     assert "### deploy-guide \u00b7 " not in legacy
     assert "Run scripts/deploy.sh" in legacy  # whole-body excerpt, pre-A3 path
@@ -641,6 +738,7 @@ def test_rollback_switch_restores_legacy_disclosure(tmp_path, monkeypatch):
         skills=skills,
         budget=OK_BUDGET,
         stage_state=StageState("verify", source="user"),
+        mode="full",
     )
     assert "### deploy-guide \u00b7 Deploy the service" in planned
 

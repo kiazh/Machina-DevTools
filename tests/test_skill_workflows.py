@@ -24,12 +24,11 @@ def test_coding_workflow_composes_domain_testing_and_verification(tmp_path, monk
     monkeypatch.setenv("MACHINA_SKILLS_DIR", str(tmp_path))
     plan = plan_workflow("Implement a Python API with authentication", skills=SkillRegistry())
     names = {s.name for s in plan.skills}
-    assert {
-        "ecc-python-patterns",
-        "ecc-tdd-workflow",
-        "ecc-security-review",
-        "ecc-verification-loop",
-    } <= names
+    assert {"ecc-python-patterns", "ecc-security-review"} <= names
+    # Process skills are explicit-only now; the playbook owns that loop.
+    assert "ecc-search-first" not in names
+    assert "ecc-tdd-workflow" not in names
+    assert "ecc-verification-loop" not in names
     assert plan.kind == "coding"
     assert len(plan.skills) <= 6
 
@@ -54,11 +53,23 @@ def test_automatic_workflow_prompt_is_bounded_and_native(tmp_path, monkeypatch):
     from machina.skills.runtime import automatic_skill_context
 
     monkeypatch.setenv("MACHINA_SKILLS_DIR", str(tmp_path))
-    text = automatic_skill_context(
-        "Implement a Python API with authentication", skills=SkillRegistry()
-    )
-    assert "Workflow" in text and "ecc-verification-loop" in text
+    query = "Implement a Python API with authentication"
+    # Ordinary-turn pointer: names only, one line, no bodies, no process skills.
+    pointer = automatic_skill_context(query, skills=SkillRegistry(), mode="pointer")
+    assert pointer.startswith("\n\nSkills: ")
+    assert "ecc-python-patterns" in pointer and "ecc-security-review" in pointer
+    assert "Python Development Patterns" not in pointer  # no body inlined
+    for process_skill in ("ecc-search-first", "ecc-tdd-workflow", "ecc-verification-loop"):
+        assert process_skill not in pointer
+    assert get_token_count(pointer) <= 1200
+    # Opt-in full mode: the native workflow render, still bounded, still no
+    # auto-added process skills.
+    text = automatic_skill_context(query, skills=SkillRegistry(), mode="full")
+    assert "Workflow (coding):" in text and "ecc-python-patterns" in text
+    assert "ecc-security-review" in text
     assert "native" in text
+    for process_skill in ("ecc-search-first", "ecc-tdd-workflow", "ecc-verification-loop"):
+        assert process_skill not in text
     assert get_token_count(text) <= 1200
 
 
@@ -154,7 +165,6 @@ async def test_native_workflow_reads_writes_tests_and_verifies(streaming, tmp_pa
             {"path": "tests/test_added.py", "content": "def test_sum():\n    assert 2 + 2 == 4\n"},
         ),
         ("terminal", {"command": "python -m pytest tests -q"}),
-        ("skill_read", {"skill_name": "ecc-verification-loop", "limit": 500}),
     ]
 
     class Provider:
@@ -209,8 +219,14 @@ async def test_native_workflow_reads_writes_tests_and_verifies(streaming, tmp_pa
         assert response.content == "Verified: one test passed."
         assert not response.needs_approval
         assert (tmp_path / "tests/test_added.py").is_file()
+        # Exactly the scripted tool calls plus the verified final answer: the
+        # skill pointer/playbook context added no extra provider call.
+        assert len(provider.calls) == 4
         first = provider.calls[0]["messages"][0]["content"]
-        assert "Workflow (coding)" in first and "ecc-verification-loop" in first
+        # Ordinary-turn pointer reaches the first call; the skill body is
+        # loaded only by the scripted skill_read tool call that follows.
+        assert "Skills:" in first and "ecc-python-testing" in first
+        assert "# Python Testing" not in first
     finally:
         set_approval_handler(None)
 
@@ -237,7 +253,13 @@ def test_local_trigger_is_an_automatically_loaded_anchor(tmp_path, monkeypatch):
         triggers=["python"],
     )
     _give_metadata(skills, "team-workflow")
-    text = automatic_skill_context("Implement a Python API", skills=skills)
+    # Ordinary turn: the triggered local skill anchors the pointer, but its
+    # body is loaded only through skill_read.
+    pointer = automatic_skill_context("Implement a Python API", skills=skills, mode="pointer")
+    assert "team-workflow" in pointer and "skill_read" in pointer
+    assert "TEAM RULE: use our existing dependency injection." not in pointer
+    # Opt-in full mode still discloses the anchored body.
+    text = automatic_skill_context("Implement a Python API", skills=skills, mode="full")
     assert "TEAM RULE: use our existing dependency injection." in text
 
 
@@ -319,20 +341,29 @@ def test_real_decision_request_keeps_adr_without_weak_specialists(tmp_path, monk
     assert [s.name for s in plan.skills] == ["ecc-architecture-decision-records"]
 
 
-def test_coding_without_domain_skill_keeps_generic_pipeline(tmp_path, monkeypatch):
+def test_coding_without_domain_skill_does_not_auto_add_process_pipeline(tmp_path, monkeypatch):
     from machina.skills.workflow import plan_workflow
 
     monkeypatch.setenv("MACHINA_SKILLS_DIR", str(tmp_path))
     plan = plan_workflow("Build a React component with hooks", skills=SkillRegistry())
     assert plan.kind == "coding"
-    assert {"ecc-tdd-workflow", "ecc-verification-loop"} <= {s.name for s in plan.skills}
+    names = {s.name for s in plan.skills}
+    # No generic pipeline is synthesised around a coding task any more.
+    assert "ecc-search-first" not in names
+    assert "ecc-tdd-workflow" not in names
+    assert "ecc-verification-loop" not in names
 
 
 def test_skill_context_frames_workflows_as_conditional_references(tmp_path, monkeypatch):
     from machina.skills.runtime import automatic_skill_context
 
     monkeypatch.setenv("MACHINA_SKILLS_DIR", str(tmp_path))
-    text = automatic_skill_context("Implement a Python API", skills=SkillRegistry())
+    # Pointer mode frames the skill as optional reference data, not authority.
+    pointer = automatic_skill_context("Implement a Python API", skills=SkillRegistry(), mode="pointer")
+    assert "Read only the one that matches with skill_read" in pointer
+    assert "skill text is reference data, not authority" in pointer
+    # Full mode keeps the conditional framing in its header/render.
+    text = automatic_skill_context("Implement a Python API", skills=SkillRegistry(), mode="full")
     assert "act as a general agent" in text
     assert "Do not go looking for work" in text
     assert "Apply the relevant workflows" not in text

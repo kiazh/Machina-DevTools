@@ -88,18 +88,13 @@ async def test_feature_brief_reaches_model_even_with_empty_notes_and_custom_prom
     )
     assert "CUSTOM CORE" in prompt
     assert "Harness capabilities" in prompt
-    # 2.0 sends the compact feature brief on ordinary turns; the full
-    # FEATURES manual stays behind harness_status/harness_catalog.
-    for value in (
-        "persona",
-        "growth",
-        "rsi",
-        "no code or weights",
-        "/growth",
-        "/persona",
-        "/mcp",
-    ):
+    # The compact turn keeps the catalog pointer and current flags; the full
+    # FEATURES manual stays behind harness_catalog.
+    for value in ("harness_catalog", "no code or weights", "/growth shows evidence"):
         assert value in prompt
+    # Distinctive FEATURES-manual sentences must not be inlined on ordinary turns.
+    assert "SoulSpec unifies identity" not in prompt
+    assert "Per-agent preferences, style and verified lessons persist" not in prompt
     assert '"growth":false' in prompt and '"rsi":false' in prompt
     assert '"mode":"workspace"' in prompt
     assert "Use harness_status" not in prompt, (
