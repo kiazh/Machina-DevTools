@@ -51,9 +51,18 @@ async def test_contract_gateway_reports_profiles_and_events(monkeypatch):
     assert {"message.delta", "session.text.delta"} & events
 
 
-def test_slash_command_surface_has_no_legacy_aliases():
+def test_slash_command_surface_has_one_alias_source():
     commands = _text("ui/src/commands.ts")
-    assert "ALIASES" not in commands
+    assert "COMMAND_ALIASES" in commands
+    for alias, canonical in {
+        "model": "models",
+        "config": "settings",
+        "compress": "compact",
+        "quit": "exit",
+        "cls": "clear",
+        "h": "help",
+    }.items():
+        assert f'{alias}: "{canonical}"' in commands.replace('"', '"'), alias
 
     mode = _text("ui/src/features/mode.ts")
     assert 'name: "permission"' in mode
@@ -68,6 +77,7 @@ def test_slash_command_surface_has_no_legacy_aliases():
 
     registry = _text("ui/src/features/index.ts")
     assert "routingCommand," not in registry
+    assert "aliases:" not in registry, "aliases must come from COMMAND_ALIASES"
 
 
 def test_platform_metadata_stays_out_of_prompt_and_memory():
