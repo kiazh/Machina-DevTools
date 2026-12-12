@@ -234,7 +234,7 @@ def _spawn_chat(env: dict, message: str = "go") -> subprocess.Popen:
             "--model",
             "fake-model",
         ],
-        cwd=ROOT,
+        cwd=env.get("MACHINA_HOME", ROOT),
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
