@@ -21,7 +21,7 @@ from datetime import UTC, datetime, timedelta
 from machina.core.assembler import PromptAssembler, get_token_count
 from machina.core.checkpoint import build_checkpoint
 from machina.core.compression import CompressionConfig, ContextCompressor
-from machina.core.models import ContextChunk, LLMResponse
+from machina.core.models import ContextChunk
 
 SESSION_ID = uuid.UUID("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
 
@@ -70,29 +70,15 @@ def _checkpoint() -> dict:
 
 
 def test_compaction_summary_survives_the_recent_window():
-    """RED: preserving 3 recent chunks pushes the summary out of the window."""
+    """Preserving 3 recent chunks pushes the receipts summary out of the window."""
     import asyncio
 
-    provider = object()
-    response = LLMResponse(
-        content="COMPACTED-SUMMARY-MARKER: earlier turns decided X, Y, Z.",
-        model="test-model",
-        usage={"total_tokens": 10},
-    )
-
-    async def _fake_complete(*args, **kwargs):
-        return response
-
-    import unittest.mock as mock
-
-    from machina.core.usage import usage_store
-
-    with mock.patch.object(usage_store, "complete_call", _fake_complete):
-        result = asyncio.run(
-            ContextCompressor(config=CompressionConfig()).acompress(
-                _chunks(), SESSION_ID, "harness", llm_provider=provider
-            )
+    result = asyncio.run(
+        ContextCompressor(config=CompressionConfig()).acompress(
+            _chunks(), SESSION_ID, "harness"
         )
+    )
+    assert result.method == "receipts"
 
     summaries = [c for c in result.compressed_chunks if c.chunk_type == "compression_summary"]
     assert len(summaries) == 1
@@ -113,7 +99,7 @@ def test_compaction_summary_survives_the_recent_window():
         query="continue the task",
     )
     assert "## Compacted Context" in prompt
-    assert "COMPACTED-SUMMARY-MARKER" in prompt
+    assert "old turn three" in prompt
     assert "### Recent Activity" not in prompt or prompt.index(
         "## Compacted Context"
     ) < prompt.index("## Recent Activity")

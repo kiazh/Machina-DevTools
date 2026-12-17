@@ -232,14 +232,9 @@ class TestContext:
         assert ctx["totalTokens"] > 0
         assert ctx["chunks"][0]["preview"].startswith("answer 7")
 
-        original = config.compression_llm_summarize
-        config.compression_llm_summarize = False  # truncation only: no LLM call in tests
-        try:
-            out = result(await h.call("context.compress", {"sessionId": sid}))
-        finally:
-            config.compression_llm_summarize = original
+        out = result(await h.call("context.compress", {"sessionId": sid}))
         assert out["compressed"] is True
-        assert out["method"] == "truncate"
+        assert out["method"] == "receipts"
         assert out["compressedTokens"] < out["originalTokens"]
 
     async def test_compress_empty_session(self, h):

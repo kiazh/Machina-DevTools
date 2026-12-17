@@ -78,25 +78,22 @@ async def live_db():
 
 
 @pytest.mark.usefixtures("live_db")
-async def test_explicit_compression_uses_pinned_session_route(monkeypatch):
-    """gateway/features/sessions.py + services.py: a session pinned to Ollama
-    must be summarized through Ollama, never through the gateway default."""
+async def test_explicit_compression_uses_deterministic_receipts(monkeypatch):
+    """context.compress uses receipt compaction without resolving a provider."""
     from machina.core import provider as provider_module
-    from machina.core.config import config
     from machina.core.context import context_manager
     from machina.core.session import session_manager
     from machina.gateway.features import sessions as sessions_feature
 
-    routes, closed = _capture_provider(monkeypatch, provider_module)
-    monkeypatch.setattr(config, "compression_llm_summarize", True)
-    monkeypatch.setattr(config, "compression_preserve_recent", 1)
+    def _forbidden_provider(*_args, **_kwargs):
+        raise AssertionError("compaction must not resolve a provider")
 
-    session = await session_manager.create(
-        title="l5-h20-gateway", model="llama3.1", provider="ollama"
-    )
+    monkeypatch.setattr(provider_module, "get_provider", _forbidden_provider)
+    monkeypatch.setattr("machina.core.config.config.compression_preserve_recent", 1, raising=False)
+
+    session = await session_manager.create(title="l5-receipts-gateway", agent_id="harness")
 
     class _GatewayStub:
-        # Gateway/global defaults deliberately differ from the session pin.
         model = "openrouter/free"
         provider = "openrouter"
 
@@ -119,26 +116,25 @@ async def test_explicit_compression_uses_pinned_session_route(monkeypatch):
             _GatewayStub(), {"sessionId": str(session.id)}  # type: ignore[arg-type]
         )
         assert out["compressed"] is True
-        assert routes == [("ollama", "llama3.1")]
-        assert closed == [True]
+        assert out["method"] == "receipts"
     finally:
         from machina.db.connection import db
 
         await db.execute("DELETE FROM sessions WHERE id = $1", session.id)
 
 
-def test_compress_services_route_matches_agent_factory_precedence(monkeypatch):
-    """services.py: no overrides -> session pin, then agent definition, then
-    global config — the same precedence ``build_agent_for_session`` applies."""
+def test_compress_services_never_resolves_a_provider(monkeypatch):
+    """services.compress_session is provider-free regardless of session pin."""
     import machina.core.provider as provider_module
     from machina import services as services_module
     from machina.core import context as context_module
-    from machina.core.agent_def import AgentDef, agent_registry
     from machina.core.config import config
     from machina.core.models import ContextChunk
 
-    routes, _closed = _capture_provider(monkeypatch, provider_module)
-    monkeypatch.setattr(config, "compression_llm_summarize", True)
+    def _forbidden_provider(*_args, **_kwargs):
+        raise AssertionError("compaction must not resolve a provider")
+
+    monkeypatch.setattr(provider_module, "get_provider", _forbidden_provider)
     monkeypatch.setattr(config, "compression_preserve_recent", 1)
     monkeypatch.setattr(config, "provider", "openrouter")
     monkeypatch.setattr(config, "model", "openrouter/free")
@@ -164,26 +160,11 @@ def test_compress_services_route_matches_agent_factory_precedence(monkeypatch):
     monkeypatch.setattr(context_module.context_manager, "get_all_chunks", _all_chunks)
     monkeypatch.setattr(context_module.context_manager, "replace_chunks_by_ids", _replace)
 
-    # 1. Session pin wins over the global default.
     pinned = SimpleNamespace(
         id=chunks[0].session_id, agent_id="harness", provider="ollama", model="llama3.1"
     )
-    asyncio.run(services_module.compress_session(pinned))
-    assert routes == [("ollama", "llama3.1")]
-
-    # 2. No session pin: the agent definition carries the route.
-    routes.clear()
-    definition = AgentDef(name="researcher", model="def-model", provider="ollama")
-
-    async def _definition(name):
-        return definition
-
-    monkeypatch.setattr(agent_registry, "get", _definition)
-    unpinned = SimpleNamespace(
-        id=chunks[0].session_id, agent_id="researcher", provider=None, model=None
-    )
-    asyncio.run(services_module.compress_session(unpinned))
-    assert routes == [("ollama", "def-model")]
+    result = asyncio.run(services_module.compress_session(pinned))
+    assert result is not None and result.method == "receipts"
 
 
 # ---------------------------------------------------------------------------

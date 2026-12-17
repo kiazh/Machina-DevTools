@@ -61,18 +61,3 @@ def test_prompt_assembler_special_token_literal_does_not_raise():
     assert isinstance(text, str) and text
 
 
-def test_compression_truncate_special_token_literal():
-    from machina.core.compression import ContextCompressor
-
-    compressor = ContextCompressor()
-    chunk = ContextChunk(
-        id=uuid.uuid4(),
-        session_id=uuid.uuid4(),
-        agent_id="harness",
-        chunk_type="result",
-        payload={"content": LONG_SPECIAL},
-        token_count=100,
-    )
-    truncated = compressor._truncate_chunk(chunk, 50)
-    assert truncated is not None
-    assert truncated.token_count <= 50

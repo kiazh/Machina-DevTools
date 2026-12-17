@@ -256,7 +256,6 @@ async def test_real_repeated_compaction_preserves_each_original_exactly_once(db_
 
     monkeypatch.setattr(context_module, "db", db_pool)
     monkeypatch.setattr(db, "_pool", db_pool.pool)
-    monkeypatch.setattr(config, "compression_llm_summarize", False)
     monkeypatch.setattr(config, "compression_preserve_recent", 2)
     monkeypatch.setattr(config, "compression_target_ratio", 0.25)
     context = ContextManager()

@@ -263,7 +263,6 @@ async def test_real_compaction_records_started_and_completed_with_sizes(live_db,
     monkeypatch.setattr(services_module, "session_context_window", AsyncMock(return_value=100))
     monkeypatch.setattr(services_module, "_estimate_next_request", AsyncMock(return_value=10**6))
     # Truncation path: no provider call, deterministic.
-    monkeypatch.setattr(config, "compression_llm_summarize", False)
     monkeypatch.setattr(config, "compression_preserve_recent", 2)
     events = _capture_status_audits(monkeypatch)
     try:

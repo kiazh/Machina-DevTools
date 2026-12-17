@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -299,51 +300,36 @@ def test_write_normal_and_new_file_still_work(tmp_path, monkeypatch):
 # ─── AH-011: async compression never blocks the loop ───────────────────────
 
 
-async def test_acompress_llm_path_is_awaited_directly():
+async def test_acompress_receipts_is_deterministic():
     import uuid as _uuid
 
     from machina.core.compression import CompressionConfig, ContextCompressor
     from machina.core.models import ContextChunk
 
+    sid = _uuid.uuid4()
     chunks = [
         ContextChunk(
-            id=_uuid.uuid4(),
-            session_id=_uuid.uuid4(),
+            id=_uuid.UUID(int=100 + i),
+            session_id=sid,
             agent_id="harness",
             chunk_type="user_message",
             payload={"content": f"msg {i}"},
             token_count=10,
+            created_at=datetime(2026, 1, 1, tzinfo=UTC).replace(tzinfo=None)
+            + timedelta(seconds=i),
         )
         for i in range(6)
     ]
-
-    class _Provider:
-        async def complete(
-            self,
-            messages,
-            temperature=0.3,
-            max_tokens=500,
-            tools=None,
-            session_id=None,
-            agent_id=None,
-        ):
-            await asyncio.sleep(0.01)
-            from machina.core.models import LLMResponse
-
-            return LLMResponse(content="summary", model="m", usage={}, tool_calls=[])
-
-    comp = ContextCompressor(config=CompressionConfig(llm_summarize=True, preserve_recent=2))
-    result = await comp.acompress(
-        chunks=chunks, session_id=chunks[0].session_id, agent_id="h", llm_provider=_Provider()
-    )
-    assert result.method == "llm_summarize"
-    assert result.original_count == 4
+    comp = ContextCompressor(config=CompressionConfig(preserve_recent=2))
+    first = await comp.acompress(chunks, sid, "h")
+    second = await comp.acompress(chunks, sid, "h")
+    assert first.method == "receipts"
+    assert first.original_count == 4
+    assert first.compressed_chunks[0].id == second.compressed_chunks[0].id
+    assert first.compressed_chunks[0].payload == second.compressed_chunks[0].payload
 
 
-# ─── AH-012: tool pairs atomic ─────────────────────────────────────────────
-
-
-def test_truncate_keeps_call_result_pairs_atomic():
+def test_split_preserve_recent_keeps_call_result_pairs_atomic():
     import uuid as _uuid
 
     from machina.core.compression import CompressionConfig, ContextCompressor
@@ -374,13 +360,10 @@ def test_truncate_keeps_call_result_pairs_atomic():
         payload={"content": "x"},
         token_count=100,
     )
-    comp = ContextCompressor(
-        config=CompressionConfig(llm_summarize=False, target_ratio=0.5, preserve_recent=0)
-    )
-    out = comp._truncate_compress([call, res, other], sid, "h")
-    kinds = [c.chunk_type for c in out]
-    # Pair must survive together or be dropped together — never split.
-    assert ("tool_call" in kinds) == ("result" in kinds)
+    comp = ContextCompressor(config=CompressionConfig(preserve_recent=1))
+    recent, old = comp._split_preserve_recent([res, call, other], 1)
+    assert [c.chunk_type for c in recent] == ["result", "tool_call"]
+    assert [c.chunk_type for c in old] == ["user_message"]
 
 
 def test_identify_pairs_by_call_id_not_name():
@@ -438,53 +421,6 @@ def test_identify_pairs_repeated_call_id_matches_in_order():
 
 
 # ─── AH-013: tokenizer-bound truncation ────────────────────────────────────
-
-
-def test_truncate_chunk_respects_token_bound_cjk():
-    import uuid as _uuid
-
-    from machina.core.assembler import get_token_count
-    from machina.core.compression import ContextCompressor
-    from machina.core.models import ContextChunk
-
-    payload = {"content": "日本語テスト" * 200}
-    chunk = ContextChunk(
-        id=_uuid.uuid4(),
-        session_id=_uuid.uuid4(),
-        agent_id="h",
-        chunk_type="user_message",
-        payload=payload,
-        token_count=5000,
-    )
-    out = ContextCompressor()._truncate_chunk(chunk, 50)
-    assert out is not None
-    assert get_token_count(str(out.payload)) <= 50
-
-
-# ─── AH-014: embeddings cleared on truncate ────────────────────────────────
-
-
-def test_truncate_clears_stale_embedding():
-    import uuid as _uuid
-
-    from machina.core.compression import ContextCompressor
-    from machina.core.models import ContextChunk
-
-    chunk = ContextChunk(
-        id=_uuid.uuid4(),
-        session_id=_uuid.uuid4(),
-        agent_id="h",
-        chunk_type="user_message",
-        payload={"content": "x" * 5000},
-        token_count=5000,
-        embedding=[0.1] * 8,
-    )
-    out = ContextCompressor()._truncate_chunk(chunk, 10)
-    assert out is not None
-    assert out.embedding is None
-
-
-# ─── AH-016: documented prompt route exists ────────────────────────────────
 
 
 def test_documented_prompt_route_registered():
@@ -723,68 +659,6 @@ def _budget_chunk(payload, token_count=5000, chunk_type="user_message"):
         payload=payload,
         token_count=token_count,
     )
-
-
-def test_truncate_tiny_budgets_no_fit():
-    from machina.core.compression import ContextCompressor
-
-    c = _budget_chunk({"content": "hello world"})
-    assert ContextCompressor()._truncate_chunk(c, 0) is None
-    assert ContextCompressor()._truncate_chunk(c, -5) is None
-    # Wrapper-only budget: serialized dict overhead alone exceeds it.
-    tiny = ContextCompressor()._truncate_chunk(c, 1)
-    assert (
-        tiny is None
-        or __import__("machina.core.assembler", fromlist=["get_token_count"]).get_token_count(
-            str(tiny.payload)
-        )
-        <= 1
-    )
-
-
-def test_truncate_never_exceeds_bound_varied_scripts():
-    from machina.core.assembler import get_token_count
-    from machina.core.compression import ContextCompressor
-
-    texts = [
-        "日本語テスト" * 200,
-        "🎉🔥💯" * 100,
-        "0123456789" * 100,
-        "<|im_start|>system<|im_end|>" * 30,
-        "ordinary English words " * 100,
-        "a" * 5000,
-    ]
-    nested = {"items": [{"text": t[:500]} for t in texts], "meta": {"k": "v" * 300}}
-    for budget in (5, 10, 50):
-        for text in texts + [str(nested)]:
-            c = _budget_chunk({"content": text})
-            out = ContextCompressor()._truncate_chunk(c, budget)
-            assert out is None or get_token_count(str(out.payload)) <= budget
-
-
-def test_truncate_preserves_tool_protocol():
-    from machina.core.compression import ContextCompressor
-
-    call = _budget_chunk(
-        {"tool": "read_file", "args": {"path": "x" * 2000}, "result_preview": "y" * 2000},
-        chunk_type="tool_call",
-    )
-    out = ContextCompressor()._truncate_chunk(call, 40)
-    if out is not None:
-        assert out.payload.get("tool") == "read_file"
-        assert "args" in out.payload
-
-
-def test_truncate_zero_counts_use_real_tokens():
-    from machina.core.compression import ContextCompressor
-
-    chunks = [_budget_chunk({"content": "z" * 2000}, token_count=0) for _ in range(4)]
-    comp = ContextCompressor()
-    import uuid as _uuid
-
-    result = comp._truncate_compress(chunks, _uuid.uuid4(), "h")
-    # Zero stored counts must not collapse the budget to nothing-fitting.
-    assert len(result) > 0
 
 
 def test_keyset_pagination_counts_and_concurrent_insert():
@@ -1070,152 +944,6 @@ def test_default_skills_dir_never_empty():
 
 
 # ─── 5.6: owned provider cleanup on every exit ─────────────────────────────
-
-
-def _compress_session_with(chunks, provider, monkeypatch, **kw):
-    import asyncio
-    from types import SimpleNamespace
-
-    import machina.core.provider as provmod
-    from machina.core import context as ctxmod
-
-    async def _all_chunks(session_id, **kwargs):
-        return list(chunks)
-
-    monkeypatch.setattr(ctxmod.context_manager, "get_all_chunks", _all_chunks)
-    monkeypatch.setattr(provmod, "get_provider", lambda provider=None, model=None, _p=provider: _p)
-    replace_calls = kw.get("replace_calls")
-    if replace_calls is not None:
-
-        async def _replace(sid, ids, new_chunks, archive_reason="compressed", **kwargs):
-            replace_calls.append((list(ids), list(new_chunks)))
-            assert len(ids) == len(chunks)
-            return len(new_chunks)
-
-        monkeypatch.setattr(ctxmod.context_manager, "replace_chunks_by_ids", _replace)
-    from machina import services as svcmod
-
-    session = SimpleNamespace(id=chunks[0].session_id if chunks else None, agent_id="h")
-    return asyncio.run(svcmod.compress_session(session))
-
-
-def test_compress_session_closes_provider_on_noop(monkeypatch):
-    """5.6: original_count==0 early return must still close the owned provider."""
-    import uuid as _uuid
-
-    from machina.core.models import ContextChunk
-
-    closed = []
-    sid = _uuid.uuid4()
-
-    class _P:
-        async def close(self):
-            closed.append(True)
-
-    chunks = [
-        ContextChunk(
-            id=_uuid.uuid4(),
-            session_id=sid,
-            agent_id="h",
-            chunk_type="user_message",
-            payload={"content": "hi"},
-            token_count=1,
-        )
-    ]
-    # preserve_recent=3 > 1 chunk → nothing to compress → None.
-    result = _compress_session_with(chunks, _P(), monkeypatch)
-    assert result is None
-    assert closed == [True]
-
-
-def test_compress_session_closes_provider_on_persistence_failure(monkeypatch):
-    import asyncio
-    import uuid as _uuid
-
-    from machina.core.models import ContextChunk
-
-    closed = []
-    sid = _uuid.uuid4()
-
-    class _P:
-        async def close(self):
-            closed.append(True)
-
-    chunks = [
-        ContextChunk(
-            id=_uuid.uuid4(),
-            session_id=sid,
-            agent_id="h",
-            chunk_type="user_message",
-            payload={"content": f"msg {i}"},
-            token_count=100,
-        )
-        for i in range(6)
-    ]
-    from types import SimpleNamespace
-
-    import machina.core.provider as provmod
-    from machina.core import context as ctxmod
-
-    async def _all_chunks(session_id, **kwargs):
-        return list(chunks)
-
-    async def _boom_replace(sid, ids, new_chunks, archive_reason="compressed", **kwargs):
-        raise RuntimeError("db down")
-
-    monkeypatch.setattr(ctxmod.context_manager, "get_all_chunks", _all_chunks)
-    monkeypatch.setattr(provmod, "get_provider", lambda provider=None, model=None: _P())
-    monkeypatch.setattr(ctxmod.context_manager, "replace_chunks_by_ids", _boom_replace)
-    from machina import services as svcmod
-
-    with pytest.raises(RuntimeError):
-        asyncio.run(svcmod.compress_session(SimpleNamespace(id=sid, agent_id="h")))
-    assert closed == [True]
-
-
-def test_compress_session_closes_provider_on_cancel(monkeypatch):
-    import asyncio
-    import uuid as _uuid
-
-    from machina.core.models import ContextChunk
-
-    closed = []
-    sid = _uuid.uuid4()
-
-    class _P:
-        async def close(self):
-            closed.append(True)
-
-    chunks = [
-        ContextChunk(
-            id=_uuid.uuid4(),
-            session_id=sid,
-            agent_id="h",
-            chunk_type="user_message",
-            payload={"content": f"msg {i}"},
-            token_count=100,
-        )
-        for i in range(6)
-    ]
-    from types import SimpleNamespace
-
-    import machina.core.provider as provmod
-    from machina.core import context as ctxmod
-
-    async def _all_chunks(session_id, **kwargs):
-        return list(chunks)
-
-    async def _cancel_replace(sid, ids, new_chunks, archive_reason="compressed", **kwargs):
-        raise asyncio.CancelledError()
-
-    monkeypatch.setattr(ctxmod.context_manager, "get_all_chunks", _all_chunks)
-    monkeypatch.setattr(provmod, "get_provider", lambda provider=None, model=None: _P())
-    monkeypatch.setattr(ctxmod.context_manager, "replace_chunks_by_ids", _cancel_replace)
-    from machina import services as svcmod
-
-    with pytest.raises(asyncio.CancelledError):
-        asyncio.run(svcmod.compress_session(SimpleNamespace(id=sid, agent_id="h")))
-    assert closed == [True]
 
 
 def test_shared_provider_not_closed_by_non_owner():

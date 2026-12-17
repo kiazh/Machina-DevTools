@@ -51,7 +51,7 @@ def _checkpoint():
 @pytest.mark.asyncio
 async def test_checkpoint_round_trip_preserves_constraints_and_counts():
     cp = _checkpoint()
-    comp = ContextCompressor(config=CompressionConfig(llm_summarize=False, preserve_recent=2))
+    comp = ContextCompressor(config=CompressionConfig(preserve_recent=2))
     result = await comp.acompress(_chunks(), uuid.uuid4(), "harness", checkpoint=cp)
     summaries = [c for c in result.compressed_chunks if c.chunk_type == "compression_summary"]
     assert summaries
@@ -62,36 +62,6 @@ async def test_checkpoint_round_trip_preserves_constraints_and_counts():
     assert recovered["findings"] == [{"finding": "failed children marked complete", "count": 3}]
     assert recovered["objective"] == "Fix delegation outcomes"
     assert recovered["next_action"] == "Map failed outcome to error status"
-
-
-async def test_checkpoint_round_trip_async_llm_path():
-    from unittest.mock import AsyncMock
-
-    from machina.core.models import LLMResponse
-
-    provider = AsyncMock()
-    provider.complete = AsyncMock(
-        return_value=LLMResponse(content="summary", model="m", usage={"total_tokens": 5})
-    )
-    # Route complete_call through usage_store mock
-    from machina.core.usage import usage_store
-
-    async def fake_complete_call(llm_provider, *args, **kwargs):
-        resp = await llm_provider.complete()
-        return resp
-
-    import unittest.mock as mock
-
-    cp = _checkpoint()
-    comp = ContextCompressor(config=CompressionConfig(llm_summarize=True, preserve_recent=2))
-    with mock.patch.object(usage_store, "complete_call", side_effect=fake_complete_call):
-        result = await comp.acompress(
-            _chunks(), uuid.uuid4(), "harness", llm_provider=provider, checkpoint=cp
-        )
-    summaries = [c for c in result.compressed_chunks if c.chunk_type == "compression_summary"]
-    assert summaries
-    recovered = extract_checkpoint(summaries[0].payload)
-    assert recovered["findings"][0]["count"] == 3
 
 
 def test_incomplete_checkpoint_rejected():
@@ -142,7 +112,7 @@ async def test_checkpoint_chunk_inherits_newest_replaced_timestamp():
         )
         for i in range(6)
     ]
-    comp = ContextCompressor(config=CompressionConfig(llm_summarize=False, preserve_recent=2))
+    comp = ContextCompressor(config=CompressionConfig(preserve_recent=2))
     result = await comp.acompress(chunks, session_id, "harness", checkpoint=_checkpoint())
 
     summary = next(c for c in result.compressed_chunks if c.chunk_type == "compression_summary")
@@ -172,7 +142,7 @@ async def test_acompress_checkpoint_uses_replaced_timestamps_too():
         )
         for i in range(6)
     ]
-    comp = ContextCompressor(config=CompressionConfig(llm_summarize=False, preserve_recent=2))
+    comp = ContextCompressor(config=CompressionConfig(preserve_recent=2))
     result = await comp.acompress(chunks, session_id, "harness", checkpoint=_checkpoint())
 
     summary = next(c for c in result.compressed_chunks if c.chunk_type == "compression_summary")

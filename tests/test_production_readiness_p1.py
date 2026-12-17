@@ -385,7 +385,8 @@ async def test_status_summary_records_each_field_fallback(monkeypatch):
 # ─── 9. Compression None timestamps ─────────────────────────────────────
 
 
-def test_truncate_compress_none_timestamps():
+def test_compaction_handles_none_timestamps():
+    import asyncio
     from machina.core.compression import CompressionConfig, ContextCompressor
     from machina.core.models import ContextChunk
 
@@ -402,13 +403,12 @@ def test_truncate_compress_none_timestamps():
         )
         for i in range(6)
     ]
-    comp = ContextCompressor(
-        config=CompressionConfig(preserve_recent=2, target_ratio=0.5, llm_summarize=False)
-    )
-    out = comp._truncate_compress(chunks, sid, "h")
-    assert len(out) > 0
-    # Deterministic order: sorted desc by (ts, id)
-    assert all(c.created_at is None or isinstance(c.created_at, datetime) for c in out)
+    comp = ContextCompressor(config=CompressionConfig(preserve_recent=2, target_ratio=0.5))
+    result = asyncio.run(comp.acompress(chunks, sid, "h"))
+    assert result.method == "receipts"
+    assert result.compressed_chunks
+    summary = next(c for c in result.compressed_chunks if c.chunk_type == "compression_summary")
+    assert summary.payload["content"]
 
 
 # ─── 11. Approval resume KeyError ────────────────────────────────────────
@@ -640,11 +640,10 @@ def _w6_chunks(session_id):
 
 
 def _w6_patch_reads(monkeypatch, chunks):
-    """Provider-free compaction setup: fixed chunks, truncation path, owned claim."""
+    """Provider-free compaction setup: fixed chunks, receipts path, owned claim."""
     from machina.core import context as ctxmod
     from machina.core.config import config
 
-    monkeypatch.setattr(config, "compression_llm_summarize", False)
     monkeypatch.setattr(config, "compression_preserve_recent", 2)
 
     async def _all_chunks(session_id, **kwargs):
