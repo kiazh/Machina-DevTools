@@ -87,6 +87,7 @@ def test_providers_tuple_lists_every_family():
         "grok",
         "kiro",
         "hermes",
+        "claude-code",
         "custom",
         "ollama",
     }
